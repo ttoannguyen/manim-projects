@@ -4,6 +4,7 @@ import type {
   LLMConfig,
   LLMConfigPayload,
   VideoQuality,
+  Draft,
 } from "./types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -23,6 +24,17 @@ function jsonInit(method: string, body?: unknown): RequestInit {
 }
 
 export const api = {
+  createDraft(payload: { prompt: string; config_id?: string | null }): Promise<Draft & { brief_source: string; notes: string[] }> {
+    return request("/api/drafts", jsonInit("POST", payload));
+  },
+
+  answerDraft(id: string, payload: { answers: Record<string, string | string[]>; concept_id?: string | null }): Promise<{ id: string; status: string; resolved_brief: Record<string, unknown> | null; ignored_answers: string[]; preview_context: string }> {
+    return request(`/api/drafts/${id}/answers`, jsonInit("POST", payload));
+  },
+
+  generateDraft(id: string, input: { render: boolean; video_quality: VideoQuality }): Promise<{ draft_id: string; job_id: string }> {
+    return request(`/api/drafts/${id}/generate`, jsonInit("POST", input));
+  },
   async listConfigs(): Promise<LLMConfig[]> {
     const response = await request<{ items: LLMConfig[] }>("/api/llm-configs");
     return response.items;

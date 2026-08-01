@@ -1,0 +1,168 @@
+{
+ "schema_version": "1.0",
+ "title": "Con lắc lò xo",
+ "language": "vi",
+ "aspect_ratio": "16:9",
+ "duration_seconds": 11,
+ "theme": {
+  "background_color": "#101820",
+  "primary_color": "#7FDBFF",
+  "secondary_color": "#FFD166",
+  "text_color": "#FFFFFF"
+ },
+ "scenes": [
+  {
+   "id": "con_lac",
+   "duration_seconds": 11,
+   "objects": [
+    {
+     "id": "tran",
+     "type": "shape",
+     "content": "line",
+     "style": {
+      "points": [
+       [
+        -1.8,
+        3.4
+       ],
+       [
+        1.8,
+        3.4
+       ]
+      ],
+      "color": "#FFFFFF",
+      "stroke_width": 6
+     }
+    },
+    {
+     "id": "lo_xo",
+     "type": "shape",
+     "content": "spring",
+     "style": {
+      "points": [
+       [
+        0,
+        3.4
+       ],
+       [
+        0,
+        0.7
+       ]
+      ],
+      "sides": 9,
+      "width": 1.0,
+      "color": "#7FDBFF",
+      "stroke_width": 4
+     }
+    },
+    {
+     "id": "vat",
+     "type": "shape",
+     "content": "square",
+     "style": {
+      "side_length": 1.0,
+      "x": 0,
+      "y": 0.2,
+      "color": "#FFD166",
+      "fill_color": "#FFD166",
+      "opacity": 0.9
+     }
+    },
+    {
+     "id": "luc",
+     "type": "arrow",
+     "content": "F",
+     "style": {
+      "points": [
+       [
+        0,
+        -0.45
+       ],
+       [
+        0,
+        -1.7
+       ]
+      ],
+      "color": "#FF6B6B"
+     }
+    },
+    {
+     "id": "ct",
+     "type": "latex",
+     "content": "F = -kx",
+     "style": {
+      "font_size": 46,
+      "x": -4.3,
+      "y": 1.4
+     }
+    },
+    {
+     "id": "chuky",
+     "type": "latex",
+     "content": "T = 2\\pi\\sqrt{m/k}",
+     "style": {
+      "font_size": 40,
+      "x": -4.3,
+      "y": -0.4
+     }
+    }
+   ],
+   "actions": [
+    {
+     "type": "create",
+     "target_ids": [
+      "tran",
+      "lo_xo"
+     ],
+     "duration_seconds": 1.5
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "vat"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "write",
+     "target_ids": [
+      "ct"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "luc"
+     ],
+     "duration_seconds": 0.5
+    },
+    {
+     "type": "oscillate",
+     "target_ids": [
+      "vat",
+      "luc"
+     ],
+     "duration_seconds": 5,
+     "parameters": {
+      "direction": "DOWN",
+      "distance": 1.1,
+      "cycles": 4
+     }
+    },
+    {
+     "type": "write",
+     "target_ids": [
+      "chuky"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "wait",
+     "target_ids": [],
+     "duration_seconds": 1
+    }
+   ]
+  }
+ ]
+}

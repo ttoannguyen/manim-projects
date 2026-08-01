@@ -22,7 +22,12 @@ from ai_manim_studio.config_store import (
     SecretBox,
 )
 from ai_manim_studio.domain.scene_spec import SceneSpecValidationError
+from ai_manim_studio.drafts import DraftNotFoundError, DraftStateError, DraftStore
+from ai_manim_studio.intake import run_intake
+from ai_manim_studio.intake.resolve import brief_context, resolve_brief
+from ai_manim_studio.intake.triage import sanitize
 from ai_manim_studio.llm import LLMProviderError, SceneSpecProviderFactory
+from ai_manim_studio.llm.stages import SCENE_SPEC_REVISE, StageContext
 from ai_manim_studio.jobs import JobNotFoundError, JobStore
 from ai_manim_studio.pipeline import (
     LocalRevisionPipeline,
@@ -53,10 +58,29 @@ class LLMConfigUpdate(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    prompt: str = Field(min_length=1, max_length=4000)
+    prompt: str = ""
     config_id: str | None = None
     render: bool = False
     video_quality: str = "preview"
+
+
+class DraftCreateRequest(BaseModel):
+    prompt: str = ""
+    config_id: str | None = None
+
+
+class DraftAnswersRequest(BaseModel):
+    answers: Any = None
+    concept_id: Any = None
+
+
+class DraftGenerateRequest(BaseModel):
+    render: bool = False
+    video_quality: str = "preview"
+
+
+class DraftReviseRequest(BaseModel):
+    instruction: str = ""
 
 
 def create_app(
@@ -71,11 +95,10 @@ def create_app(
 
     package_dir = Path(__file__).resolve().parent
     static_dir = package_dir / "static"
-    project_root = package_dir.parents[2]
     configured_example = (
         Path(example_path)
         if example_path is not None
-        else project_root / "examples" / "pythagoras.scene-spec.json"
+        else package_dir.parent / "examples" / "pythagoras.scene-spec.json"
     )
     artifacts = Path(artifact_root).resolve()
     artifacts.mkdir(parents=True, exist_ok=True)
@@ -83,6 +106,7 @@ def create_app(
     secret_box = SecretBox(secret_key_path)
     config_store = LLMConfigStore(database_path, secret_box)
     job_store = JobStore(database_path)
+    draft_store = DraftStore(database_path)
     provider_factory = SceneSpecProviderFactory(configured_example)
     compiler = ManimCompiler()
     background_tasks: set[asyncio.Task[None]] = set()
@@ -92,6 +116,8 @@ def create_app(
         config_store.initialize()
         config_store.ensure_demo_config()
         job_store.initialize()
+        draft_store.initialize()
+        draft_store.cleanup_stale_intake()
         interrupted_count = job_store.fail_incomplete_jobs(
             "Backend đã restart trước khi job hoàn tất. Hãy tạo job mới."
         )
@@ -113,6 +139,7 @@ def create_app(
     )
     app.state.config_store = config_store
     app.state.job_store = job_store
+    app.state.draft_store = draft_store
     app.state.provider_factory = provider_factory
     app.state.artifact_root = artifacts
 
@@ -127,6 +154,74 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.post("/api/drafts", status_code=201)
+    async def create_draft(payload: DraftCreateRequest) -> dict[str, Any]:
+        stored = config_store.get(payload.config_id, include_secret=True) if payload.config_id else config_store.get_active(include_secret=True)
+        provider = provider_factory.create(stored)
+        result = await run_intake(payload.prompt, provider)
+        draft = draft_store.create(result.prompt, config_id=payload.config_id, brief=result.brief)
+        return {
+            "id": draft["id"], "status": draft["status"], "prompt": draft["prompt"],
+            "brief": result.brief, "brief_source": result.source, "notes": [],
+        }
+
+    @app.post("/api/drafts/{draft_id}/answers")
+    async def answer_draft(draft_id: str, payload: DraftAnswersRequest) -> dict[str, Any]:
+        try:
+            draft = draft_store.get(draft_id)
+            resolved = resolve_brief(draft.get("brief"), payload.answers, payload.concept_id)
+            saved = draft_store.save_answers(draft_id, payload.answers, resolved.to_dict())
+        except DraftNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Không tìm thấy draft.") from exc
+        except DraftStateError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {
+            "id": saved["id"], "status": saved["status"], "resolved_brief": saved["resolved_brief"],
+            "ignored_answers": resolved.ignored_answers, "preview_context": brief_context(resolved),
+        }
+
+    @app.post("/api/drafts/{draft_id}/generate", status_code=202)
+    async def generate_draft(draft_id: str, payload: DraftGenerateRequest) -> dict[str, Any]:
+        if payload.video_quality not in {"preview", "final"}:
+            raise HTTPException(status_code=422, detail="video_quality phải là preview hoặc final.")
+        try:
+            draft = draft_store.get(draft_id)
+            draft_store.transition(draft_id, "generating")
+        except DraftNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Không tìm thấy draft.") from exc
+        except DraftStateError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        job = job_store.create()
+        draft_store.save_job(draft_id, job["id"])
+        task = asyncio.create_task(run_draft_job(draft_id, job["id"], payload))
+        background_tasks.add(task)
+        task.add_done_callback(background_tasks.discard)
+        return {"job_id": job["id"], "draft_id": draft_id}
+
+    @app.post("/api/drafts/{draft_id}/revise")
+    async def revise_draft(draft_id: str, payload: DraftReviseRequest) -> dict[str, Any]:
+        try:
+            draft = draft_store.get(draft_id)
+            scene_spec = draft.get("scene_spec")
+            if not isinstance(scene_spec, dict):
+                raise DraftStateError("Draft chưa có SceneSpec để revise.")
+            stored = config_store.get(draft.get("config_id"), include_secret=True) if draft.get("config_id") else config_store.get_active(include_secret=True)
+            provider = provider_factory.create(stored)
+            revised = await provider.run_stage(
+                SCENE_SPEC_REVISE,
+                StageContext(prompt=draft["prompt"], scene_spec=scene_spec, instruction=sanitize(payload.instruction)),
+            )
+            revision_id = timestamped_revision_id()
+            draft_store.save_result(draft_id, status="done", scene_spec=revised, revision_id=revision_id)
+            return {"id": draft_id, "ok": True, "scene_spec": revised, "revision_id": revision_id}
+        except DraftNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="Không tìm thấy draft.") from exc
+        except DraftStateError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Draft revise failed: %s", draft_id)
+            return {"id": draft_id, "ok": False, "message": f"Không thể áp dụng chỉnh sửa; giữ nguyên bản cũ: {exc}"}
 
     @app.get("/api/llm-configs")
     def list_llm_configs(
@@ -288,9 +383,32 @@ def create_app(
             job_store.log(job_id, "error", "failed", message)
             logger.exception("Generation job failed: %s", job_id)
 
+    async def run_draft_job(draft_id: str, job_id: str, payload: DraftGenerateRequest) -> None:
+        draft = draft_store.get(draft_id)
+
+        def report(stage: str, progress: int, message: str) -> None:
+            job_store.update(job_id, status="running", stage=stage, progress=progress)
+            job_store.log(job_id, "info", stage, message)
+
+        try:
+            resolved = draft.get("resolved_brief")
+            result = await build_generation_result(
+                GenerateRequest(prompt=draft["prompt"], config_id=draft.get("config_id"), render=payload.render, video_quality=payload.video_quality),
+                report,
+                resolved_brief=resolved,
+            )
+            job_store.update(job_id, status="completed", stage="completed", progress=100, result=result)
+            draft_store.save_result(draft_id, status="done", scene_spec=result.get("scene_spec"), revision_id=(result.get("artifacts") or {}).get("revision_id"))
+        except Exception as exc:
+            job_store.update(job_id, status="failed", stage="failed", progress=100, error_message=str(exc) or type(exc).__name__)
+            draft_store.save_result(draft_id, status="failed")
+            logger.exception("Draft generation failed: %s", draft_id)
+
     async def build_generation_result(
         payload: GenerateRequest,
         report: Callable[[str, int, str], None],
+        *,
+        resolved_brief: Any = None,
     ) -> dict[str, Any]:
         if payload.video_quality not in {"preview", "final"}:
             raise ValueError("video_quality phải là preview hoặc final.")
@@ -321,15 +439,17 @@ def create_app(
                 message,
             ),
         )
+        context = brief_context(resolved_brief)
+        staged_prompt = payload.prompt + ("\n\n" + context if context else "")
         report("math_planning", 12, "Math Director đang lập MathPlan.")
-        math_plan = await provider.create_math_plan(payload.prompt)
+        math_plan = await provider.create_math_plan(staged_prompt)
         report(
             "storyboarding",
             22,
             "Cinematographer đang tạo VisualStoryboard.",
         )
         storyboard = await provider.create_visual_storyboard(
-            payload.prompt,
+            staged_prompt,
             math_plan,
         )
         report(
@@ -338,7 +458,7 @@ def create_app(
             "Scene Composer đang tạo SceneSpec từ kế hoạch.",
         )
         scene_spec = await provider.create_scene_spec(
-            payload.prompt,
+            staged_prompt,
             math_plan,
             storyboard,
         )
@@ -348,6 +468,8 @@ def create_app(
         source = compiler.compile(scene_spec)
         response: dict[str, Any] = {
             "provider": stored.config.to_public_dict(),
+            "brief": None,
+            "resolved_brief": resolved_brief,
             "math_plan": math_plan,
             "storyboard": storyboard,
             "scene_spec": scene_spec,
@@ -413,7 +535,7 @@ def create_app(
                 )
             try:
                 preview_review = await provider.review_preview(
-                    payload.prompt,
+                    staged_prompt,
                     math_plan,
                     storyboard,
                     scene_spec,

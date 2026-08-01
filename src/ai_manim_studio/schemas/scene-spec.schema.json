@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-manim-studio.local/schemas/scene-spec.schema.json",
+  "title": "AI Manim Studio SceneSpec",
+  "description": "Định dạng trung gian giữa prompt, LLM và Manim renderer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "title",
+    "language",
+    "aspect_ratio",
+    "duration_seconds",
+    "scenes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "language": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 16
+    },
+    "aspect_ratio": {
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1"
+      ]
+    },
+    "duration_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "theme": {
+      "$ref": "#/$defs/theme"
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/scene"
+      }
+    }
+  },
+  "$defs": {
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "background_color",
+        "primary_color",
+        "secondary_color",
+        "text_color"
+      ],
+      "properties": {
+        "background_color": {
+          "$ref": "#/$defs/color"
+        },
+        "primary_color": {
+          "$ref": "#/$defs/color"
+        },
+        "secondary_color": {
+          "$ref": "#/$defs/color"
+        },
+        "text_color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "duration_seconds",
+        "objects",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "duration_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 60
+        },
+        "objects": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/sceneObject"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "narration": {
+          "type": "string",
+          "maxLength": 5000
+        }
+      }
+    },
+    "sceneObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "content",
+        "style"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "text",
+            "latex",
+            "shape",
+            "axes",
+            "arrow",
+            "plot"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "fill_color": {
+          "$ref": "#/$defs/color"
+        },
+        "font_size": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 200
+        },
+        "stroke_width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "x": {
+          "type": "number",
+          "minimum": -7,
+          "maximum": 7
+        },
+        "y": {
+          "type": "number",
+          "minimum": -4,
+          "maximum": 4
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 5
+        },
+        "rotation_degrees": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "side_length": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 14
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 7
+        },
+        "inner_radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 7
+        },
+        "sides": {
+          "description": "Số cạnh của regular_polygon/star, hoặc số chu kỳ của zigzag/wave.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48
+        },
+        "start_angle": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "points": {
+          "description": "Đỉnh của polygon hoặc hai đầu của line, mỗi điểm là [x, y].",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": -8,
+              "maximum": 8
+            }
+          }
+        },
+        "x_range": {
+          "description": "Khoảng x của axes: [min, max] hoặc [min, max, step].",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 1000
+          }
+        },
+        "y_range": {
+          "description": "Khoảng y của axes: [min, max] hoặc [min, max, step].",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": -1000,
+            "maximum": 1000
+          }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "target_ids",
+        "duration_seconds"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "create",
+            "write",
+            "transform",
+            "move",
+            "oscillate",
+            "highlight",
+            "fade_in",
+            "fade_out",
+            "wait"
+          ]
+        },
+        "target_ids": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "maxProperties": 20,
+          "properties": {
+            "direction": {
+              "enum": [
+                "UP",
+                "DOWN",
+                "LEFT",
+                "RIGHT"
+              ]
+            },
+            "distance": {
+              "description": "Quãng dịch chuyển theo direction; mặc định 1.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 10
+            },
+            "dx": {
+              "description": "Dịch chuyển tự do theo trục x; dùng thay cho direction.",
+              "type": "number",
+              "minimum": -14,
+              "maximum": 14
+            },
+            "dy": {
+              "type": "number",
+              "minimum": -8,
+              "maximum": 8
+            },
+            "cycles": {
+              "description": "Số chu kỳ của action oscillate; mặc định 2.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "angle": {
+              "description": "Góc quay theo độ; có angle thì action quay thay vì tịnh tiến.",
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "pivot": {
+              "description": "Tâm quay [[x, y]]; mặc định là tâm của chính object.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    }
+  }
+}

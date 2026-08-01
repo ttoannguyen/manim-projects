@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "title": "Minh họa định lý Pythagoras",
+  "language": "vi",
+  "aspect_ratio": "16:9",
+  "duration_seconds": 12,
+  "theme": {
+    "background_color": "#101820",
+    "primary_color": "#58C4DD",
+    "secondary_color": "#FC6255",
+    "text_color": "#FFFFFF"
+  },
+  "scenes": [
+    {
+      "id": "introduce_triangle",
+      "description": "Vẽ tam giác vuông và đặt tên ba cạnh.",
+      "duration_seconds": 5,
+      "objects": [
+        {
+          "id": "right_triangle",
+          "type": "shape",
+          "content": "right_triangle",
+          "style": {
+            "color": "#58C4DD",
+            "stroke_width": 4
+          }
+        },
+        {
+          "id": "side_labels",
+          "type": "latex",
+          "content": "a, b, c",
+          "style": {
+            "color": "#FFFFFF",
+            "font_size": 42
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "right_triangle"
+          ],
+          "duration_seconds": 2
+        },
+        {
+          "type": "write",
+          "target_ids": [
+            "side_labels"
+          ],
+          "duration_seconds": 2
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 1
+        }
+      ],
+      "narration": "Xét một tam giác vuông có hai cạnh góc vuông a, b và cạnh huyền c."
+    },
+    {
+      "id": "show_equation",
+      "description": "Hiện công thức và nhấn mạnh quan hệ giữa ba cạnh.",
+      "duration_seconds": 7,
+      "objects": [
+        {
+          "id": "pythagoras_equation",
+          "type": "latex",
+          "content": "a^2 + b^2 = c^2",
+          "style": {
+            "color": "#FC6255",
+            "font_size": 64
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "write",
+          "target_ids": [
+            "pythagoras_equation"
+          ],
+          "duration_seconds": 3
+        },
+        {
+          "type": "highlight",
+          "target_ids": [
+            "pythagoras_equation"
+          ],
+          "duration_seconds": 2
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 2
+        }
+      ],
+      "narration": "Bình phương cạnh huyền bằng tổng bình phương của hai cạnh góc vuông."
+    }
+  ]
+}

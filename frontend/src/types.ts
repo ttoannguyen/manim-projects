@@ -6,6 +6,28 @@ export type ProviderKind =
   | "gemini"
   | "openai_compatible";
 export type VideoQuality = "preview" | "final";
+export type BriefVerdict = "ok" | "ambiguous" | "off_topic" | "out_of_scope";
+export type BriefSource = "llm" | "triage" | "fallback";
+
+export interface BriefOption { id: string; label: string; implication: string }
+export interface BriefQuestion {
+  id: string; question: string; kind: "single" | "multi";
+  options: BriefOption[]; default_option_id: string;
+}
+export interface BriefConcept {
+  id: string; title: string; summary: string;
+  beats_preview: string[]; estimated_seconds: number;
+}
+export interface CreativeBrief {
+  verdict: BriefVerdict; interpretation: string; domain?: string;
+  assumptions: string[]; questions: BriefQuestion[]; concepts: BriefConcept[];
+}
+export interface Draft {
+  id: string; status: "intake" | "ready" | "generating" | "done" | "failed";
+  prompt: string; brief: CreativeBrief | null; brief_source: BriefSource;
+  resolved_brief: Record<string, unknown> | null; ignored_answers: string[];
+  latest_job_id: string | null;
+}
 
 export interface LLMConfig {
   id: string;
@@ -51,6 +73,8 @@ export interface GenerateResult {
   source: string;
   preview_review: PreviewReview | null;
   artifacts: ArtifactSet | null;
+  brief: CreativeBrief | null;
+  resolved_brief: Record<string, unknown> | null;
 }
 
 export interface PreviewReview {

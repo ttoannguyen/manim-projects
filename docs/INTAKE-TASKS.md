@@ -73,7 +73,7 @@ Mốc dừng an toàn: **sau T1** repo đã tốt hơn hiện tại mà chưa c�
 
 ---
 
-## [ ] T0 — Commit baseline
+## [x] T0 — Commit baseline
 
 **Vì sao trước tiên:** `git log` hiện báo *"does not have any commits yet"* — toàn bộ
 mã đang untracked. Không có baseline thì không có rollback, và mọi task sau đều là
@@ -99,7 +99,7 @@ du -sh .git                        # < 20MB (nếu lớn hơn: node_modules/data
 
 ---
 
-## [ ] T1 — `llm/stages.py`: stage thành dữ liệu
+## [x] T1 — `llm/stages.py`: stage thành dữ liệu
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §2 (toàn bộ).
 
@@ -154,7 +154,7 @@ refactor sai, hoàn tác và làm lại.
 
 ---
 
-## [ ] T2 — Stage Creative Brief
+## [x] T2 — Stage Creative Brief
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §3 (toàn bộ), §4.3–4.4.
 
@@ -222,7 +222,7 @@ Nói trước khi chạy.
 
 ---
 
-## [ ] T3 — Package `intake/`: chống đầu-vào-sai
+## [x] T3 — Package `intake/`: chống đầu-vào-sai
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §4 (toàn bộ), §8.1.
 
@@ -298,7 +298,7 @@ khiến người dùng gõ nhầm không làm bạn mất tiền API.
 
 ---
 
-## [ ] T4 — `drafts.py` + endpoints
+## [x] T4 — `drafts.py` + endpoints
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §5, §6.1–6.3.
 
@@ -353,7 +353,7 @@ Test bắt buộc:
 
 ---
 
-## [ ] T5 — Frontend 3 bước
+## [x] T5 — Frontend 3 bước
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §7 (toàn bộ).
 
@@ -388,7 +388,7 @@ Kiểm tay với DemoProvider (không cần API key), chụp màn hình cả 3 b
 
 ---
 
-## [ ] T6 — Revise loop
+## [x] T6 — Revise loop
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §6.4.
 
@@ -427,7 +427,7 @@ tồn tại của task này (chi phí ~1/3 so với chạy lại từ đầu).
 
 ---
 
-## [ ] T7 — Đóng gói: bỏ `parents[3]`
+## [x] T7 — Đóng gói: bỏ `parents[3]`
 
 **Đặc tả:** `docs/INTAKE-PLUGIN.md` §8.3.
 

@@ -13,10 +13,12 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { Layout } from "../components/Layout";
 import { Notice } from "../components/Notice";
+import { BriefPanel } from "../components/BriefPanel";
 import type {
   GenerateResult,
   GenerationJob,
   LLMConfig,
+  Draft,
   VideoQuality,
 } from "../types";
 
@@ -35,6 +37,8 @@ export function StudioPage() {
   const [activeTab, setActiveTab] = useState<Tab>("spec");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; success: boolean } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [ignoredAnswers, setIgnoredAnswers] = useState<string[]>([]);
 
   useEffect(() => {
     api.listConfigs().then(setConfigs).catch((error: unknown) => {
@@ -47,48 +51,47 @@ export function StudioPage() {
     [configs],
   );
 
-  async function generate() {
-    if (!prompt.trim()) {
-      setNotice({ text: "Hãy nhập mô tả animation.", success: false });
-      return;
+  async function launchDraft(draftId: string, answers: Record<string, string | string[]>, conceptId: string | null) {
+    const resolved = await api.answerDraft(draftId, { answers, concept_id: conceptId });
+    setIgnoredAnswers(resolved.ignored_answers);
+    const launched = await api.generateDraft(draftId, { render, video_quality: quality });
+    let currentJob = await api.getJob(launched.job_id);
+    setJob(currentJob);
+    let polls = 0;
+    while (currentJob.status === "queued" || currentJob.status === "running") {
+      await new Promise((resolve) => window.setTimeout(resolve, polls < 12 ? 400 : 1000));
+      polls += 1;
+      currentJob = await api.getJob(currentJob.id);
+      setJob(currentJob);
     }
+    if (currentJob.status === "failed" || !currentJob.result) throw new Error(currentJob.error ?? "Job không trả về kết quả.");
+    const generated = currentJob.result;
+    setResult(generated);
+    setActiveTab(generated.artifacts ? "preview" : "spec");
+    setNotice({ text: generated.artifacts ? `Đã tạo revision ${generated.artifacts.revision_id}.` : "SceneSpec và mã Manim đã sẵn sàng.", success: true });
+  }
+
+  async function analyze() {
     setBusy(true);
     setJob(null);
     setNotice(null);
     try {
-      let currentJob = await api.createJob({
-        prompt: prompt.trim(),
-        render,
-        video_quality: quality,
-      });
-      setJob(currentJob);
-      let polls = 0;
-      while (currentJob.status === "queued" || currentJob.status === "running") {
-        // Stages change fast at the start and the job is a single SQLite read,
-        // so poll tightly early and back off once a render is under way.
-        const delay = polls < 12 ? 400 : 1000;
-        polls += 1;
-        await new Promise((resolve) => window.setTimeout(resolve, delay));
-        currentJob = await api.getJob(currentJob.id);
-        setJob(currentJob);
-      }
-      if (currentJob.status === "failed" || !currentJob.result) {
-        throw new Error(currentJob.error ?? "Job không trả về kết quả.");
-      }
-      const generated = currentJob.result;
-      setResult(generated);
-      setActiveTab(generated.artifacts ? "preview" : "spec");
-      setNotice({
-        text: generated.artifacts
-          ? `Đã tạo revision ${generated.artifacts.revision_id}.`
-          : "SceneSpec và mã Manim đã sẵn sàng.",
-        success: true,
-      });
+      const created = await api.createDraft({ prompt });
+      setDraft(created);
+      if (!created.brief || created.brief.questions.length === 0) await launchDraft(created.id, {}, null);
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : "Không thể tạo storyboard.", success: false });
+      setNotice({ text: error instanceof Error ? error.message : "Không thể phân tích yêu cầu.", success: false });
     } finally {
       setBusy(false);
     }
+  }
+
+  async function generateFromBrief(answers: Record<string, string | string[]>, conceptId: string | null) {
+    if (!draft) return;
+    setBusy(true);
+    try { await launchDraft(draft.id, answers, conceptId); }
+    catch (error) { setNotice({ text: error instanceof Error ? error.message : "Không thể dựng video.", success: false }); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -139,10 +142,10 @@ export function StudioPage() {
             </select>
           </div>
 
-          <button className="btn-primary w-full justify-between" disabled={busy} onClick={generate}>
+          <button className="btn-primary w-full justify-between" disabled={busy} onClick={analyze}>
             <span className="flex items-center gap-2">
               {busy ? <LoaderCircle className="animate-spin" size={17} /> : <WandSparkles size={17} />}
-              {busy ? "Đang tạo SceneSpec…" : "Tạo storyboard"}
+              {busy ? "Đang phân tích yêu cầu…" : "Phân tích yêu cầu"}
             </span>
             <ArrowRight size={17} />
           </button>
@@ -155,6 +158,9 @@ export function StudioPage() {
                 {notice.text}
               </Notice>
             </div>
+          )}
+          {draft?.brief && draft.brief.questions.length > 0 && (
+            <BriefPanel brief={draft.brief} ignoredAnswers={ignoredAnswers} onGenerate={generateFromBrief} busy={busy} />
           )}
           {job && <JobProgress job={job} />}
         </section>

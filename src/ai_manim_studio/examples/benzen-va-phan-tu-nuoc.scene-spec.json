@@ -1,0 +1,180 @@
+{
+ "schema_version": "1.0",
+ "title": "Benzen và phân tử nước",
+ "language": "vi",
+ "aspect_ratio": "16:9",
+ "duration_seconds": 4,
+ "theme": {
+  "background_color": "#101820",
+  "primary_color": "#7FDBFF",
+  "secondary_color": "#FFD166",
+  "text_color": "#FFFFFF"
+ },
+ "scenes": [
+  {
+   "id": "s",
+   "duration_seconds": 4,
+   "objects": [
+    {
+     "id": "vong",
+     "type": "shape",
+     "content": "regular_polygon",
+     "style": {
+      "sides": 6,
+      "radius": 1.8,
+      "x": -2.5,
+      "y": 0,
+      "color": "#7FDBFF",
+      "stroke_width": 5
+     }
+    },
+    {
+     "id": "trong",
+     "type": "shape",
+     "content": "circle",
+     "style": {
+      "radius": 1.1,
+      "x": -2.5,
+      "y": 0,
+      "color": "#7FDBFF",
+      "stroke_width": 3
+     }
+    },
+    {
+     "id": "ten",
+     "type": "latex",
+     "content": "C_6H_6",
+     "style": {
+      "font_size": 44,
+      "x": -2.5,
+      "y": -2.6
+     }
+    },
+    {
+     "id": "mui_ten",
+     "type": "arrow",
+     "content": "",
+     "style": {
+      "points": [
+       [
+        0.2,
+        0
+       ],
+       [
+        1.6,
+        0
+       ]
+      ],
+      "color": "#FFD166"
+     }
+    },
+    {
+     "id": "oxy",
+     "type": "shape",
+     "content": "dot",
+     "style": {
+      "radius": 0.3,
+      "x": 3.2,
+      "y": 0.5,
+      "color": "#FF6B6B"
+     }
+    },
+    {
+     "id": "h1",
+     "type": "shape",
+     "content": "dot",
+     "style": {
+      "radius": 0.2,
+      "x": 2.4,
+      "y": -0.4,
+      "color": "#FFFFFF"
+     }
+    },
+    {
+     "id": "h2",
+     "type": "shape",
+     "content": "dot",
+     "style": {
+      "radius": 0.2,
+      "x": 4.0,
+      "y": -0.4,
+      "color": "#FFFFFF"
+     }
+    },
+    {
+     "id": "lk1",
+     "type": "shape",
+     "content": "line",
+     "style": {
+      "points": [
+       [
+        3.2,
+        0.5
+       ],
+       [
+        2.4,
+        -0.4
+       ]
+      ],
+      "color": "#FFFFFF",
+      "stroke_width": 4
+     }
+    },
+    {
+     "id": "lk2",
+     "type": "shape",
+     "content": "line",
+     "style": {
+      "points": [
+       [
+        3.2,
+        0.5
+       ],
+       [
+        4.0,
+        -0.4
+       ]
+      ],
+      "color": "#FFFFFF",
+      "stroke_width": 4
+     }
+    }
+   ],
+   "actions": [
+    {
+     "type": "create",
+     "target_ids": [
+      "vong",
+      "trong"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "ten"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "mui_ten"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "oxy",
+      "h1",
+      "h2",
+      "lk1",
+      "lk2"
+     ],
+     "duration_seconds": 1
+    }
+   ]
+  }
+ ]
+}

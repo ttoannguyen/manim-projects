@@ -268,7 +268,7 @@ def detect_shape_in_text(text: str) -> ShapeName | None:
 def default_schema_path() -> Path:
     """Return the repository's canonical SceneSpec schema."""
 
-    return Path(__file__).resolve().parents[3] / "schemas" / "scene-spec.schema.json"
+    return Path(__file__).resolve().parent.parent / "schemas" / "scene-spec.schema.json"
 
 
 def load_scene_spec(path: str | Path) -> dict[str, Any]:

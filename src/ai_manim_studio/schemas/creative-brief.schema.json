@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "interpretation", "assumptions", "questions", "concepts"],
+  "properties": {
+    "verdict": {"description": "Đánh giá của model về tính khả thi của yêu cầu.", "enum": ["ok", "ambiguous", "off_topic", "out_of_scope"]},
+    "interpretation": {"description": "1-2 câu diễn giải yêu cầu.", "type": "string", "minLength": 1, "maxLength": 500},
+    "domain": {"enum": ["math", "physics", "chemistry", "algorithm", "geometry", "generic"]},
+    "assumptions": {"description": "Điều đã tự suy ra thay người dùng.", "type": "array", "maxItems": 6, "items": {"type": "string", "minLength": 1, "maxLength": 200}},
+    "questions": {
+      "description": "Tối đa 3 câu hỏi.", "type": "array", "maxItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "question", "kind", "options", "default_option_id"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "question": {"type": "string", "minLength": 1, "maxLength": 200},
+          "kind": {"enum": ["single", "multi"]},
+          "options": {
+            "type": "array", "minItems": 2, "maxItems": 4,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["id", "label", "implication"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+                "label": {"type": "string", "minLength": 1, "maxLength": 60},
+                "implication": {"type": "string", "minLength": 1, "maxLength": 160}
+              }
+            }
+          },
+          "default_option_id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"}
+        }
+      }
+    },
+    "concepts": {
+      "description": "Các hướng dàn dựng khác nhau về bản chất.", "type": "array", "minItems": 1, "maxItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "summary", "beats_preview", "estimated_seconds"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 80},
+          "summary": {"type": "string", "minLength": 1, "maxLength": 300},
+          "beats_preview": {"type": "array", "minItems": 2, "maxItems": 6, "items": {"type": "string", "minLength": 1, "maxLength": 100}},
+          "estimated_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 120}
+        }
+      }
+    }
+  }
+}
