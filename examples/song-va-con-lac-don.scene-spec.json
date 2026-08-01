@@ -1,0 +1,120 @@
+{
+ "schema_version": "1.0",
+ "title": "Sóng và con lắc đơn",
+ "language": "vi",
+ "aspect_ratio": "16:9",
+ "duration_seconds": 6,
+ "theme": {
+  "background_color": "#101820",
+  "primary_color": "#7FDBFF",
+  "secondary_color": "#FFD166",
+  "text_color": "#FFFFFF"
+ },
+ "scenes": [
+  {
+   "id": "s",
+   "duration_seconds": 6,
+   "objects": [
+    {
+     "id": "song",
+     "type": "shape",
+     "content": "wave",
+     "style": {
+      "points": [
+       [
+        -6.2,
+        2.2
+       ],
+       [
+        -0.6,
+        2.2
+       ]
+      ],
+      "sides": 3,
+      "width": 2,
+      "color": "#7FDBFF",
+      "stroke_width": 5
+     }
+    },
+    {
+     "id": "day",
+     "type": "shape",
+     "content": "line",
+     "style": {
+      "points": [
+       [
+        3.2,
+        3.2
+       ],
+       [
+        3.2,
+        0.2
+       ]
+      ],
+      "color": "#FFFFFF",
+      "stroke_width": 4
+     }
+    },
+    {
+     "id": "qua",
+     "type": "shape",
+     "content": "circle",
+     "style": {
+      "radius": 0.45,
+      "x": 3.2,
+      "y": 0.2,
+      "color": "#FFD166",
+      "fill_color": "#FFD166",
+      "opacity": 0.9
+     }
+    },
+    {
+     "id": "ct",
+     "type": "latex",
+     "content": "T=2\\pi\\sqrt{l/g}",
+     "style": {
+      "font_size": 36,
+      "x": -3.4,
+      "y": -2.4
+     }
+    }
+   ],
+   "actions": [
+    {
+     "type": "create",
+     "target_ids": [
+      "song",
+      "day",
+      "qua"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "create",
+     "target_ids": [
+      "ct"
+     ],
+     "duration_seconds": 1
+    },
+    {
+     "type": "oscillate",
+     "target_ids": [
+      "day",
+      "qua"
+     ],
+     "duration_seconds": 4,
+     "parameters": {
+      "angle": 28,
+      "pivot": [
+       [
+        3.2,
+        3.2
+       ]
+      ],
+      "cycles": 4
+     }
+    }
+   ]
+  }
+ ]
+}
