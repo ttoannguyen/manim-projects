@@ -201,11 +201,13 @@ def create_app(
 
     @app.post("/api/drafts/{draft_id}/revise")
     async def revise_draft(draft_id: str, payload: DraftReviseRequest) -> dict[str, Any]:
+        scene_spec: dict[str, Any] | None = None
         try:
             draft = draft_store.get(draft_id)
             scene_spec = draft.get("scene_spec")
             if not isinstance(scene_spec, dict):
                 raise DraftStateError("Draft chưa có SceneSpec để revise.")
+            draft_store.transition(draft_id, "generating")
             stored = config_store.get(draft.get("config_id"), include_secret=True) if draft.get("config_id") else config_store.get_active(include_secret=True)
             provider = provider_factory.create(stored)
             revised = await provider.run_stage(
@@ -213,13 +215,22 @@ def create_app(
                 StageContext(prompt=draft["prompt"], scene_spec=scene_spec, instruction=sanitize(payload.instruction)),
             )
             revision_id = timestamped_revision_id()
+            pipeline = LocalRevisionPipeline(artifacts, LocalManimRenderer(), compiler=compiler)
+            workspace = await run_in_threadpool(pipeline.prepare, revised, revision_id, class_name="GeneratedScene")
+            await run_in_threadpool(pipeline.render_review_evidence, workspace, contact_sheet=False)
+            built = await run_in_threadpool(pipeline.render_video, workspace, video_quality="preview")
             draft_store.save_result(draft_id, status="done", scene_spec=revised, revision_id=revision_id)
-            return {"id": draft_id, "ok": True, "scene_spec": revised, "revision_id": revision_id}
+            return {
+                "id": draft_id, "ok": True, "scene_spec": revised, "revision_id": revision_id,
+                "artifacts": {"preview_url": f"/artifacts/{revision_id}/{built.preview.name}", "video_url": f"/artifacts/{revision_id}/{built.video.name}", "source_url": f"/artifacts/{revision_id}/{built.source.name}"},
+            }
         except DraftNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Không tìm thấy draft.") from exc
         except DraftStateError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except Exception as exc:
+            if scene_spec is not None:
+                draft_store.save_result(draft_id, status="done", scene_spec=scene_spec)
             logger.exception("Draft revise failed: %s", draft_id)
             return {"id": draft_id, "ok": False, "message": f"Không thể áp dụng chỉnh sửa; giữ nguyên bản cũ: {exc}"}
 
