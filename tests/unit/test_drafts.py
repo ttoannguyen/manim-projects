@@ -17,6 +17,11 @@ class DraftStoreTests(unittest.TestCase):
         d=self.store.create("x",config_id=None,brief={}); self.store.transition(d["id"],"generating")
         with self.assertRaises(DraftStateError): self.store.save_answers(d["id"],{}, {})
     def test_stale_intake_drafts_are_cleaned_on_startup(self): self.assertEqual(self.store.cleanup_stale_intake(), 0)
+    def test_math_plan_is_persisted_separately_from_resolved_brief(self):
+        d = self.store.create("vẽ hình hộp", config_id=None, brief={})
+        self.store.save_math_plan(d["id"], {"title": "Math"})
+        stored = self.store.get(d["id"])
+        self.assertEqual(stored["math_plan"], {"title": "Math"})
 
 
 if __name__ == "__main__": unittest.main()

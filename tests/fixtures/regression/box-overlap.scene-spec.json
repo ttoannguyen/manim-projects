@@ -1,0 +1,812 @@
+{
+  "schema_version": "1.0",
+  "title": "Tính chất và chứng minh liên quan đến hình hộp chữ nhật có chiều cao và diện tích mặt đáy cho trước",
+  "language": "vi",
+  "aspect_ratio": "16:9",
+  "duration_seconds": 37,
+  "theme": {
+    "background_color": "#ffffff",
+    "primary_color": "#0055cc",
+    "secondary_color": "#ffaa00",
+    "text_color": "#000000"
+  },
+  "scenes": [
+    {
+      "id": "beat1",
+      "description": "Giới thiệu hình hộp chữ nhật, đặc biệt chiều cao h = 5 và diện tích đáy S_đáy = 4",
+      "duration_seconds": 5,
+      "objects": [
+        {
+          "id": "box",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "fill_color": "#ffffcc",
+            "stroke_width": 2,
+            "color": "#000000"
+          }
+        },
+        {
+          "id": "base_yellow",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                -2,
+                1
+              ]
+            ],
+            "fill_color": "#fffacd",
+            "stroke_width": 0,
+            "opacity": 0.7
+          }
+        },
+        {
+          "id": "height_arrow",
+          "type": "arrow",
+          "content": "",
+          "style": {
+            "points": [
+              [
+                2.3,
+                -1
+              ],
+              [
+                2.3,
+                6
+              ]
+            ],
+            "color": "#ff3300",
+            "stroke_width": 4
+          }
+        },
+        {
+          "id": "height_text",
+          "type": "text",
+          "content": "5",
+          "style": {
+            "x": 2.5,
+            "y": 2.5,
+            "font_size": 48,
+            "color": "#ff3300"
+          }
+        },
+        {
+          "id": "base_area_text",
+          "type": "text",
+          "content": "Diện tích đáy = 4",
+          "style": {
+            "x": 0,
+            "y": -1.5,
+            "font_size": 36,
+            "color": "#aa8800"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "box",
+            "base_yellow",
+            "height_arrow",
+            "height_text",
+            "base_area_text"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 4
+        }
+      ],
+      "narration": "Giới thiệu hình hộp chữ nhật với chiều cao 5 và mặt đáy có diện tích 4 tô màu vàng nhạt."
+    },
+    {
+      "id": "beat2",
+      "description": "Giới thiệu công thức tính thể tích: V = S_đáy × h",
+      "duration_seconds": 4,
+      "objects": [
+        {
+          "id": "box_small",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -1,
+                -0.5
+              ],
+              [
+                -1,
+                0.5
+              ],
+              [
+                1,
+                0.5
+              ],
+              [
+                1,
+                -0.5
+              ],
+              [
+                -1,
+                -0.5
+              ],
+              [
+                -1,
+                0.5
+              ],
+              [
+                -1,
+                2
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                0.5
+              ]
+            ],
+            "fill_color": "#ffffcc",
+            "stroke_width": 2,
+            "color": "#000000",
+            "x": -3
+          }
+        },
+        {
+          "id": "formula",
+          "type": "latex",
+          "content": "V = S_{\\text{đáy}} \\times h",
+          "style": {
+            "x": 2,
+            "y": 0,
+            "font_size": 64,
+            "color": "#0055cc"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "box_small",
+            "formula"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 3
+        }
+      ],
+      "narration": "Hiển thị công thức tính thể tích hình hộp chữ nhật."
+    },
+    {
+      "id": "beat3",
+      "description": "Biểu diễn mặt đáy bằng các kích thước có thể: ví dụ 2×2 hoặc 1×4",
+      "duration_seconds": 6,
+      "objects": [
+        {
+          "id": "base_2x2",
+          "type": "shape",
+          "content": "rectangle",
+          "style": {
+            "width": 4,
+            "height": 4,
+            "fill_color": "#ffeeaa",
+            "stroke_width": 2,
+            "color": "#cc8800",
+            "x": -3,
+            "y": 0
+          }
+        },
+        {
+          "id": "text_2x2",
+          "type": "text",
+          "content": "2 × 2",
+          "style": {
+            "x": -3,
+            "y": -2.5,
+            "font_size": 32,
+            "color": "#cc8800"
+          }
+        },
+        {
+          "id": "base_1x4",
+          "type": "shape",
+          "content": "rectangle",
+          "style": {
+            "width": 4,
+            "height": 1,
+            "fill_color": "#aaddff",
+            "stroke_width": 2,
+            "color": "#0077cc",
+            "x": 3,
+            "y": 0
+          }
+        },
+        {
+          "id": "text_1x4",
+          "type": "text",
+          "content": "1 × 4",
+          "style": {
+            "x": 3,
+            "y": -1.5,
+            "font_size": 32,
+            "color": "#0077cc"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "base_2x2",
+            "text_2x2",
+            "base_1x4",
+            "text_1x4"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 5
+        }
+      ],
+      "narration": "Minh họa các kích thước mặt đáy có diện tích bằng 4."
+    },
+    {
+      "id": "beat4",
+      "description": "Chứng minh thể tích bằng chiều cao nhân diện tích đáy theo hình học",
+      "duration_seconds": 7,
+      "objects": [
+        {
+          "id": "box_layers",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "fill_color": "#ddffaa",
+            "stroke_width": 2,
+            "color": "#006600"
+          }
+        },
+        {
+          "id": "layer_lines",
+          "type": "shape",
+          "content": "polyline",
+          "style": {
+            "points": [
+              [
+                -2,
+                0
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "color": "#339933",
+            "stroke_width": 1
+          }
+        },
+        {
+          "id": "layer_lines2",
+          "type": "shape",
+          "content": "polyline",
+          "style": {
+            "points": [
+              [
+                -2,
+                2
+              ],
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                -2,
+                3
+              ],
+              [
+                -2,
+                2
+              ],
+              [
+                -2,
+                3
+              ],
+              [
+                -2,
+                4
+              ],
+              [
+                2,
+                4
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            "color": "#339933",
+            "stroke_width": 1
+          }
+        },
+        {
+          "id": "height_labels",
+          "type": "text",
+          "content": "Lớp 1  Lớp 2  ... Lớp 5",
+          "style": {
+            "x": -3.2,
+            "y": 2,
+            "font_size": 28,
+            "color": "#006600"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "box_layers",
+            "layer_lines",
+            "layer_lines2",
+            "height_labels"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 6
+        }
+      ],
+      "narration": "Phân chia hình hộp thành các lớp ngang, mỗi lớp có diện tích đáy bằng 4 và cao 1 đơn vị."
+    },
+    {
+      "id": "beat5",
+      "description": "Tính thể tích ví dụ với diện tích đáy 4 và chiều cao 5",
+      "duration_seconds": 5,
+      "objects": [
+        {
+          "id": "box_volume",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "fill_color": "#ccddff",
+            "stroke_width": 2,
+            "color": "#0033cc"
+          }
+        },
+        {
+          "id": "volume_calc",
+          "type": "text",
+          "content": "V = 4 × 5 = 20",
+          "style": {
+            "x": 3,
+            "y": 2,
+            "font_size": 48,
+            "color": "#0033cc"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "box_volume",
+            "volume_calc"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "highlight",
+          "target_ids": [
+            "volume_calc"
+          ],
+          "duration_seconds": 4
+        }
+      ],
+      "narration": "Tính thể tích bằng cách nhân diện tích đáy và chiều cao."
+    },
+    {
+      "id": "beat6",
+      "description": "Phân biệt diện tích đáy, diện tích toàn phần và thể tích để tránh nhầm lẫn",
+      "duration_seconds": 6,
+      "objects": [
+        {
+          "id": "table",
+          "type": "text",
+          "content": "Diện tích đáy: 4 (màu vàng)\nDiện tích toàn phần: Chưa tính (màu xanh)\nThể tích: 20 (hộp màu xanh dương)",
+          "style": {
+            "x": 0,
+            "y": 0,
+            "font_size": 32,
+            "color": "#000000"
+          }
+        },
+        {
+          "id": "box_colored",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "fill_color": "#aaffaa",
+            "stroke_width": 2,
+            "color": "#006600",
+            "opacity": 0.5
+          }
+        },
+        {
+          "id": "base_yellow_highlight",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                -2,
+                1
+              ]
+            ],
+            "fill_color": "#ffff99",
+            "stroke_width": 0,
+            "opacity": 0.8
+          }
+        },
+        {
+          "id": "volume_label",
+          "type": "text",
+          "content": "Thể tích = 20",
+          "style": {
+            "x": 0,
+            "y": 3,
+            "font_size": 36,
+            "color": "#006600"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "table",
+            "box_colored",
+            "base_yellow_highlight",
+            "volume_label"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "wait",
+          "target_ids": [],
+          "duration_seconds": 5
+        }
+      ],
+      "narration": "Minh họa sự khác nhau giữa diện tích đáy, diện tích toàn phần và thể tích."
+    },
+    {
+      "id": "beat7",
+      "description": "Kết luận: Nhấn mạnh chiều cao vuông góc và công thức thể tích áp dụng cho mọi hình hộp chữ nhật",
+      "duration_seconds": 4,
+      "objects": [
+        {
+          "id": "box_final",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                2,
+                -1
+              ],
+              [
+                -2,
+                -1
+              ],
+              [
+                -2,
+                1
+              ],
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "fill_color": "#eeeeff",
+            "stroke_width": 2,
+            "color": "#000080"
+          }
+        },
+        {
+          "id": "right_angle",
+          "type": "shape",
+          "content": "polygon",
+          "style": {
+            "points": [
+              [
+                1.5,
+                -1
+              ],
+              [
+                1.5,
+                -0.5
+              ],
+              [
+                2,
+                -0.5
+              ]
+            ],
+            "fill_color": "#000080"
+          }
+        },
+        {
+          "id": "conclusion_text",
+          "type": "text",
+          "content": "Chiều cao vuông góc với mặt đáy.\nThể tích = Diện tích đáy × Chiều cao",
+          "style": {
+            "x": 0,
+            "y": -3,
+            "font_size": 36,
+            "color": "#000080",
+            "opacity": 1
+          }
+        }
+      ],
+      "actions": [
+        {
+          "type": "create",
+          "target_ids": [
+            "box_final",
+            "right_angle",
+            "conclusion_text"
+          ],
+          "duration_seconds": 1
+        },
+        {
+          "type": "fade_out",
+          "target_ids": [
+            "box_final",
+            "right_angle",
+            "conclusion_text"
+          ],
+          "duration_seconds": 3
+        }
+      ],
+      "narration": "Kết luận nhấn mạnh chiều cao vuông góc và công thức tính thể tích chuẩn."
+    }
+  ]
+}

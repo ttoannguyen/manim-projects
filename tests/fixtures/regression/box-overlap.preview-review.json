@@ -1,0 +1,29 @@
+{
+  "status": "needs_repair",
+  "score": 0.45,
+  "defects": [
+    "Thiếu hình hộp chữ nhật 3D rõ ràng với chiều cao đánh dấu 5 và mặt đáy được tô màu vàng nhạt distinct",
+    "Chữ số 5 chiều cao và chú thích diện tích đáy 4 không rõ hoặc bị cắt chưa đầy đủ trong các frame đầu",
+    "Thiếu các hình minh họa mặt đáy 2x2, 1x4 rõ ràng theo yêu cầu storyboard",
+    "Công thức thể tích V = S_đáy × h chỉ mới xuất hiện nhỏ và không đủ rõ ràng, không có hình hộp chữ nhật bên cạnh",
+    "Không thấy phân lớp bằng các lớp mỏng hoặc phân chia rõ hình hộp theo chiều cao",
+    "Phép tính thể tích cụ thể với kết quả 20 không theo đúng bố cục, bị chồng chữ và khó đọc",
+    "Thiếu phân biệt rõ ràng diện tích đáy, diện tích toàn phần và thể tích với bảng so sánh",
+    "Không có kết luận nhấn mạnh chiều cao vuông góc và công thức thể tích rõ ràng"
+  ],
+  "strengths": [
+    "Có một số phần chú thích về chiều cao 5 và diện tích đáy 4 được trình bày trong ảnh",
+    "Có cố gắng thể hiện các biểu thức công thức toán học trên ảnh",
+    "Có sự xuất hiện của các số liệu minh họa trên ảnh"
+  ],
+  "repair_instructions": [
+    "Vui lòng bổ sung hình hộp chữ nhật 3D rõ ràng với chiều cao được đánh dấu mũi tên đỏ và ghi chữ số 5 dễ nhìn",
+    "Tô màu mặt đáy khác biệt, ví dụ màu vàng nhạt, kèm chú thích diện tích đáy 4 rõ ràng",
+    "Hiển thị rõ ràng công thức thể tích V = S_đáy × h cùng hình hộp nhỏ bên cạnh, công thức phải nổi bật và dễ đọc",
+    "Minh họa các mặt đáy mẫu 2x2 và 1x4 rõ ràng kèm chú thích kích thước cạnh tương ứng",
+    "Phân lớp hình hộp thành các lớp cao 1 đơn vị để minh họa thể tích qua các lớp mỏng có diện tích đáy như yêu cầu",
+    "Hiển thị phép tính thể tích thực tế V = 4 × 5 = 20 gần hình hộp với font chữ rõ ràng và không bị chồng",
+    "Phân biệt rõ ràng giữa diện tích đáy, diện tích toàn phần và thể tích với bảng và minh họa màu sắc riêng biệt",
+    "Kết luận bằng text nhấn mạnh chiều cao vuông góc với đáy và công thức thể tích chuẩn phải xuất hiện cuối video và dễ đọc"
+  ]
+}

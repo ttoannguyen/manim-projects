@@ -60,6 +60,76 @@ _SCENE_SPEC_ATTEMPTS: tuple[bool, ...] = SCENE_SPEC.strict_attempts
 _OBJECT_TYPES = ("text", "latex", "shape", "axes", "arrow", "plot")
 class LLMProviderError(RuntimeError):
     pass
+
+
+def _model_for_stage(config: LLMConfigSecret, stage: Stage) -> str:
+    configured = {
+        "math_plan": config.config.math_model,
+        "scene_spec": config.config.scene_model,
+        "scene_spec_repair": config.config.scene_model,
+        "scene_spec_revise": config.config.scene_model,
+        "preview_review": config.config.review_model,
+    }.get(stage.name)
+    return (configured or config.config.storyboard_model).strip()
+
+
+def _openai_base_url(config: LLMConfigSecret) -> str:
+    """Return the REST base URL used by the built-in HTTP adapter.
+
+    Novita documents ``/openai`` for OpenAI SDK clients, while its raw REST
+    endpoints live below ``/openai/v1``.  This adapter appends endpoint paths
+    itself, so accept the SDK-style value from the admin form and add ``/v1``
+    exactly once.
+    """
+
+    base_url = config.config.base_url.rstrip("/")
+    if base_url.endswith("/openai"):
+        return f"{base_url}/v1"
+    return base_url
+
+
+def _response_format(
+    stage: Stage,
+    schema: dict[str, Any],
+    strict: bool,
+    mode: str,
+) -> dict[str, Any] | None:
+    """Use the strongest response format supported by the selected model."""
+
+    if mode == "text":
+        return None
+    if mode == "json_object":
+        return {"type": "json_object"}
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": stage.name,
+            "strict": strict,
+            "schema": _strict_response_schema(schema) if strict else schema,
+        },
+    }
+
+
+def _rejects_json_schema(error: LLMProviderError) -> bool:
+    detail = str(error).casefold()
+    return "json_schema" in detail and any(
+        marker in detail
+        for marker in (
+            "does not support",
+            "not support",
+            "unsupported",
+            "supported formats",
+        )
+    )
+
+
+def _rejects_json_object(error: LLMProviderError) -> bool:
+    detail = str(error).casefold()
+    return detail.startswith("provider trả http 400:") and (
+        "invalid request" in detail or "invalid_request" in detail
+    )
+
+
 class LegacyStageMethods:
     async def create_math_plan(self, prompt: str) -> dict[str, Any]:
         return await self.run_stage(MATH_PLAN, StageContext(prompt=prompt))
@@ -89,6 +159,8 @@ class DemoProvider(LegacyStageMethods):
                 else json.loads(self.example_path.read_text(encoding="utf-8"))
             )
             result["title"] = ctx.prompt.strip()[:200] or result.get("title") or "Manim explainer"
+            if stage.postprocess is not None and ctx.extra.get("quality_normalization"):
+                stage.postprocess(result, ctx)
             validate_scene_spec(result)
             return result
         if stage is SCENE_SPEC_REPAIR:
@@ -113,6 +185,11 @@ class OpenAICompatibleProvider(LegacyStageMethods):
         self.config = config
         self.timeout_seconds = timeout_seconds
         self.event_callback = event_callback
+        self._response_format_mode = (
+            "json_object"
+            if config.config.provider == "deepseek"
+            else "json_schema"
+        )
     def _emit(self, message: str) -> None:
         if self.event_callback is not None:
             self.event_callback(message)
@@ -129,19 +206,48 @@ class OpenAICompatibleProvider(LegacyStageMethods):
         last_error: Exception | None = None
         invalid_content = ""
         for attempt, strict in enumerate(stage.strict_attempts):
-            payload = {
-                "model": self.config.config.storyboard_model,
-                "messages": messages,
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": stage.name,
-                        "strict": strict,
-                        "schema": _strict_response_schema(schema) if strict else schema,
-                    },
-                },
-            }
-            data = await self._request("POST", "/chat/completions", json_body=payload)
+            while True:
+                payload = {
+                    "model": _model_for_stage(self.config, stage),
+                    "messages": messages,
+                }
+                response_format = _response_format(
+                    stage,
+                    schema,
+                    strict,
+                    self._response_format_mode,
+                )
+                if response_format is not None:
+                    payload["response_format"] = response_format
+                try:
+                    data = await self._request(
+                        "POST",
+                        "/chat/completions",
+                        json_body=payload,
+                    )
+                    break
+                except LLMProviderError as exc:
+                    if (
+                        self._response_format_mode == "json_schema"
+                        and _rejects_json_schema(exc)
+                    ):
+                        self._response_format_mode = "json_object"
+                        self._emit(
+                            "Model không hỗ trợ json_schema; đã tự chuyển sang "
+                            "json_object và vẫn kiểm tra schema cục bộ."
+                        )
+                        continue
+                    if (
+                        self._response_format_mode == "json_object"
+                        and _rejects_json_object(exc)
+                    ):
+                        self._response_format_mode = "text"
+                        self._emit(
+                            "Endpoint từ chối json_object; đã bỏ response_format "
+                            "và vẫn parse, kiểm tra schema cục bộ."
+                        )
+                        continue
+                    raise
             try:
                 content = data["choices"][0]["message"]["content"]
                 if not isinstance(content, str):
@@ -224,7 +330,7 @@ class OpenAICompatibleProvider(LegacyStageMethods):
         last_error: Exception | None = None
         for attempt, strict in enumerate(_SCENE_SPEC_ATTEMPTS):
             payload = {
-                "model": self.config.config.storyboard_model,
+                "model": _model_for_stage(self.config, SCENE_SPEC),
                 "messages": messages,
                 "response_format": {
                     "type": "json_schema",
@@ -502,6 +608,11 @@ class OpenAICompatibleProvider(LegacyStageMethods):
             f"'{configured_model}' đều hợp lệ."
         )
     def supports_vision(self) -> bool:
+        if self.config.config.provider == "deepseek":
+            return False
+        model = _model_for_stage(self.config, PREVIEW_REVIEW).casefold()
+        if model.startswith("deepseek/"):
+            return any(marker in model for marker in ("-vl", "_vl", "vision", "ocr"))
         return True
     async def _request(
         self,
@@ -513,8 +624,11 @@ class OpenAICompatibleProvider(LegacyStageMethods):
         api_key = self.config.api_key
         if not api_key:
             raise LLMProviderError("Cấu hình chưa có API key.")
-        headers = {"Authorization": f"Bearer {api_key}"}
-        url = f"{self.config.config.base_url.rstrip('/')}{path}"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        url = f"{_openai_base_url(self.config)}{path}"
         for attempt in range(2):
             try:
                 async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
@@ -590,6 +704,7 @@ class GeminiProvider(LegacyStageMethods):
             system=stage.system,
             user=user,
             artifact=stage.name,
+            stage=stage,
         )
         result = _drop_null_fields(result)
         if stage.postprocess is not None:
@@ -668,6 +783,7 @@ class GeminiProvider(LegacyStageMethods):
         system: str,
         user: str,
         artifact: str,
+        stage: Stage = VISUAL_STORYBOARD,
     ) -> dict[str, Any]:
         payload = {
             "systemInstruction": {"parts": [{"text": system}]},
@@ -679,7 +795,7 @@ class GeminiProvider(LegacyStageMethods):
         }
         data = await self._request(
             "POST",
-            self._model_path(":generateContent"),
+            self._model_path(":generateContent", stage),
             payload,
         )
         try:
@@ -734,8 +850,8 @@ class GeminiProvider(LegacyStageMethods):
         return "Kết nối Gemini thành công và API key được chấp nhận."
     def supports_vision(self) -> bool:
         return False
-    def _model_path(self, suffix: str = "") -> str:
-        model = quote(self.config.config.storyboard_model, safe="-._/")
+    def _model_path(self, suffix: str = "", stage: Stage | None = None) -> str:
+        model = quote(_model_for_stage(self.config, stage or VISUAL_STORYBOARD), safe="-._/")
         if model.startswith("models/"):
             model = model.removeprefix("models/")
         return f"/models/{model}{suffix}"
@@ -784,7 +900,7 @@ class SceneSpecProviderFactory:
             return DemoProvider(self.example_path)
         if provider == "openrouter":
             return OpenRouterProvider(config, event_callback=event_callback)
-        if provider in {"groq", "novita", "openai_compatible"}:
+        if provider in {"groq", "novita", "deepseek", "openai_compatible"}:
             return OpenAICompatibleProvider(config, event_callback=event_callback)
         if provider == "gemini":
             return GeminiProvider(config)

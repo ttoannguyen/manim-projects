@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -68,7 +69,9 @@ def _planning_context(ctx: StageContext) -> str:
 
 
 def _math_user(ctx: StageContext) -> str:
-    return ctx.prompt + _brief_context(ctx)
+    # MathPlan is prefetched while intake answers are being resolved. It must
+    # remain independent of the later CreativeBrief choices.
+    return ctx.prompt
 
 
 def _storyboard_user(ctx: StageContext) -> str:
@@ -141,6 +144,7 @@ def _scene_postprocess(result: dict[str, Any], ctx: StageContext) -> list[str]:
         _normalize_object_types,
         _normalize_point_arrays,
     )
+    from ai_manim_studio.llm.legacy_helpers import _merge_identical_objects
 
     notes: list[str] = []
     changed = _normalize_object_types(result)
@@ -155,6 +159,9 @@ def _scene_postprocess(result: dict[str, Any], ctx: StageContext) -> list[str]:
     changed = _normalize_ids(result)
     if changed:
         notes.append("Đã chuẩn hoá id về dạng snake_case: " + ", ".join(changed[:6]))
+    changed = _merge_identical_objects(result)
+    if changed:
+        notes.append("Đã gộp object trùng nội dung/style: " + "; ".join(changed))
     changed = _deduplicate_scene_objects(result)
     if changed:
         notes.append("Đã tái sử dụng object qua các scene thay vì khai báo trùng: " + ", ".join(changed))
@@ -164,6 +171,17 @@ def _scene_postprocess(result: dict[str, Any], ctx: StageContext) -> list[str]:
     geometry = _normalize_known_geometry(ctx.prompt, result)
     if geometry:
         notes.append("Đã áp constraint hình học chính xác: " + "; ".join(geometry))
+    if ctx.extra.get("quality_normalization"):
+        from ai_manim_studio.llm.legacy_helpers import _cap_wait_actions, _normalize_scene_lifecycle
+        capped = _cap_wait_actions(result)
+        lifecycle = _normalize_scene_lifecycle(result)
+        if capped:
+            notes.append("Đã giới hạn wait: " + "; ".join(capped))
+        if lifecycle:
+            notes.append("Đã đóng vòng đời object: " + "; ".join(lifecycle))
+        durations = _normalize_derived_durations(result)
+        if durations:
+            notes.append("Đã cập nhật duration sau lifecycle: " + "; ".join(durations))
     return notes
 
 
@@ -173,11 +191,63 @@ def _repair_postprocess(result: dict[str, Any], ctx: StageContext) -> list[str]:
         _normalize_derived_durations,
         _normalize_known_geometry,
     )
+    from ai_manim_studio.llm.legacy_helpers import _cap_wait_actions, _normalize_scene_lifecycle
+    from ai_manim_studio.llm.legacy_helpers import _merge_identical_objects
 
-    notes = []
-    notes += _deduplicate_scene_objects(result)
-    notes += _normalize_derived_durations(result)
-    notes += _normalize_known_geometry(ctx.prompt, result)
+    base = copy.deepcopy(result if isinstance(result.get("scenes"), list) else (ctx.scene_spec or {}))
+    operations = result.get("operations", [])
+    notes: list[str] = []
+    objects: dict[str, dict[str, Any]] = {
+        obj["id"]: obj
+        for scene in base.get("scenes", [])
+        for obj in scene.get("objects", [])
+        if isinstance(obj, dict) and isinstance(obj.get("id"), str)
+    }
+    scenes = {scene.get("id"): scene for scene in base.get("scenes", [])}
+    for operation in operations if isinstance(operations, list) and not isinstance(result.get("scenes"), list) else []:
+        if not isinstance(operation, dict):
+            notes.append("Bỏ qua patch không hợp lệ")
+            continue
+        op = operation.get("op")
+        object_id = operation.get("object_id")
+        if op == "add_object":
+            scene = scenes.get(operation.get("scene_id"))
+            obj = operation.get("object")
+            if scene is None or not isinstance(obj, dict) or not isinstance(obj.get("id"), str) or obj["id"] in objects:
+                notes.append("Bỏ qua add_object không áp dụng được")
+                continue
+            scene.setdefault("objects", []).append(copy.deepcopy(obj))
+            objects[obj["id"]] = scene["objects"][-1]
+        elif op == "set_style" and isinstance(object_id, str) and object_id in objects and isinstance(operation.get("style"), dict):
+            objects[object_id]["style"] = copy.deepcopy(operation["style"])
+        elif op == "set_content" and isinstance(object_id, str) and object_id in objects and isinstance(operation.get("content"), str):
+            objects[object_id]["content"] = operation["content"]
+        elif op == "remove_object" and isinstance(object_id, str) and object_id in objects:
+            for scene in base.get("scenes", []):
+                scene["objects"] = [obj for obj in scene.get("objects", []) if obj.get("id") != object_id]
+                remaining_actions = []
+                for action in scene.get("actions", []):
+                    action["target_ids"] = [target for target in action.get("target_ids", []) if target != object_id]
+                    if action.get("type") != "wait" and not action["target_ids"]:
+                        continue
+                    if action.get("type") == "transform" and len(action["target_ids"]) != 2:
+                        continue
+                    remaining_actions.append(action)
+                scene["actions"] = remaining_actions
+            objects.pop(object_id, None)
+        else:
+            notes.append(f"Bỏ qua operation không áp dụng được: {op}")
+    notes += _merge_identical_objects(base)
+    notes += _deduplicate_scene_objects(base)
+    notes += _normalize_derived_durations(base)
+    notes += _normalize_known_geometry(ctx.prompt, base)
+    notes += _normalize_scene_lifecycle(base)
+    notes += _cap_wait_actions(base)
+    notes += _normalize_derived_durations(base)
+    from ai_manim_studio.domain.scene_spec import validate_scene_spec
+    validate_scene_spec(base)
+    result.clear()
+    result.update(base)
     return notes
 
 
@@ -207,7 +277,15 @@ MATH_PLAN = Stage("math_plan", "math-plan.schema.json", MATH_DIRECTOR_SYSTEM_PRO
 VISUAL_STORYBOARD = Stage("visual_storyboard", "visual-storyboard.schema.json", CINEMATOGRAPHER_SYSTEM_PROMPT, _storyboard_user, fallback=_fallback_storyboard)
 SCENE_SPEC = Stage("scene_spec", None, SCENE_COMPOSER_SYSTEM_PROMPT, _scene_user, strict_attempts=(False, False, True), postprocess=_scene_postprocess, repair_hint="SceneSpec trên không hợp lệ: ")
 PREVIEW_REVIEW = Stage("preview_review", "preview-review.schema.json", PREVIEW_REVIEW_SYSTEM_PROMPT, _review_user, needs_vision=True, fallback=_fallback_review)
-SCENE_SPEC_REPAIR = Stage("scene_spec_repair", None, SCENE_SPEC_REPAIR_SYSTEM_PROMPT, _repair_user, postprocess=_repair_postprocess)
+SCENE_SPEC_REPAIR = Stage(
+    "scene_spec_repair",
+    "scene-spec-patch.schema.json",
+    SCENE_SPEC_REPAIR_SYSTEM_PROMPT,
+    _repair_user,
+    strict_attempts=(False, False, True),
+    postprocess=_repair_postprocess,
+    repair_hint="Patch repair chưa hợp lệ: ",
+)
 SCENE_SPEC_REVISE = Stage("scene_spec_revise", None, SCENE_SPEC_REVISE_SYSTEM_PROMPT, _revise_user, strict_attempts=(True,), postprocess=_scene_postprocess)
 
 

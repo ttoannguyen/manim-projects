@@ -1,10 +1,13 @@
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Other agents (Codex, Cursor, …) read `AGENTS.md`; keep the two consistent when changing invariants.
 
-**Work in progress — Intake Plugin.** `docs/INTAKE-TASKS.md` is the active work order
-(tasks T0–T7, one agent session each); `docs/INTAKE-PLUGIN.md` is its design spec.
-Neither is implemented yet — everything below describes the code as it exists today.
+**Work in progress.** `docs/INTAKE-TASKS.md` (T0–T7, Intake Plugin) is **done** —
+design spec in `docs/INTAKE-PLUGIN.md`. The active work order is now
+`docs/RENDER-QUALITY-TASKS.md` (T8–T12: 3D primitives, object lifecycle, patch-based
+repair, latency), driven by the regression fixture in `tests/fixtures/regression/`.
+Nothing in T8–T12 is implemented yet; the rest of this file describes today's code.
 
 ## Commands
 
@@ -128,8 +131,11 @@ dir with `base: "/static/"`, which is how `ai-manim web` serves a single-origin 
 
 ## Gotchas
 
-- **`schemas/` and `examples/` are resolved as `Path(__file__).parents[3]`** — i.e. from the repo
-  root, not from package data. The installed package only works from a source checkout.
+- **Schemas and examples exist in two places, used by different things.** Runtime loads
+  `src/ai_manim_studio/schemas/` and `src/ai_manim_studio/examples/`; `ExampleCoverageTests`
+  (`tests/unit/test_scene_spec.py:92`) scans the **root** `examples/`. Editing only the root copy
+  changes no behaviour and looks like a caching bug; adding an example only under `src/` means
+  nothing validates it. Write to both until the duplication is resolved. Leftover from T7.
 - **`.env.example` is aspirational.** The only environment variable actually read by the code is
   `AI_MANIM_CONFIG_KEY` (plus `AI_MANIM_BACKEND_URL` for Vite and `AI_MANIM_SKIP_RENDER_SETUP` for
   `run.sh`). Paths, timeouts and quality settings are constructor arguments to `create_app` /

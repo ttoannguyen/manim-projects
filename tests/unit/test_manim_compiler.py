@@ -39,8 +39,34 @@ class ManimCompilerTests(unittest.TestCase):
 
         self.assertEqual(
             object_types,
-            {"text", "latex", "shape", "axes", "arrow", "plot"},
+            {"text", "latex", "shape", "axes", "arrow", "plot", "component"},
         )
+
+    def test_compiles_right_triangle_component(self) -> None:
+        scene_spec = copy.deepcopy(self.scene_spec)
+        obj = scene_spec["scenes"][0]["objects"][0]
+        obj["type"] = "component"
+        obj["content"] = "right_triangle"
+        obj["style"] = {"width": 3.4, "height": 2.6}
+
+        source = self.compiler.compile(scene_spec)
+
+        ast.parse(source)
+        self.assertIn("VGroup(Polygon(", source)
+        self.assertIn("CapStyleType.ROUND", source)  # clean corner joints
+        self.assertIn("Text('c'", source)            # colour-coded hypotenuse label
+
+    def test_rejects_unknown_component(self) -> None:
+        from ai_manim_studio.domain.scene_spec import SceneSpecValidationError
+
+        scene_spec = copy.deepcopy(self.scene_spec)
+        obj = scene_spec["scenes"][0]["objects"][0]
+        obj["type"] = "component"
+        obj["content"] = "spaceship"
+        obj["style"] = {}
+
+        with self.assertRaises(SceneSpecValidationError):
+            self.compiler.compile(scene_spec)
 
     def test_shape_names_are_case_insensitive(self) -> None:
         scene_spec = copy.deepcopy(self.scene_spec)

@@ -31,6 +31,13 @@ này. Đừng đánh đổi nó lấy sự tiện lợi ngắn hạn.
 **1.2. SceneSpec là nguồn sự thật; `source.py` là artifact.** Không bao giờ sửa
 tay mã sinh ra. Muốn đổi kết quả thì sửa SceneSpec hoặc sửa compiler.
 
+**1.2b. Schema là tập lệnh của model, không phải cái hộp trung tính.** Model chỉ
+sai được ở chỗ schema cho nó nói; mỗi trường là một cơ hội sai, mỗi trường bỏ đi
+là một lớp bug bất khả thi. Trước khi thêm trường vào SceneSpec, hỏi: *model có
+thể điền sai trường này mà vẫn qua validate không?* Nếu có, thiết kế lại. **Định
+viết một normalizer mới nghĩa là bạn đang tìm sai chỗ** — normalizer là dấu hiệu
+của khuyết tật schema, không phải giải pháp. Xem `docs/SCHEMA-DESIGN.md`.
+
 **1.3. Thêm primitive, không thêm lĩnh vực.** Lò xo, răng cưa, tia sét đều là
 một `zigzag`; sóng dây, tín hiệu AC đều là một `wave`; vòng benzen là
 `regular_polygon`; phân tử là `dot` + `line`. Từ ngữ theo lĩnh vực thuộc về
@@ -129,21 +136,32 @@ toàn bộ mã đang untracked. Xử lý sớm.
 
 ## 4. Việc cần làm
 
-### 4.0. Đang triển khai — Intake Plugin
+### 4.0. Đang triển khai — chất lượng render
 
-Công việc hiện tại **không** nằm trong file này. Xem:
+Công việc hiện tại **không** nằm trong file này. Xem `docs/RENDER-QUALITY-TASKS.md`
+— phiếu giao việc T8–T12, mỗi task là một phiên agent.
 
-- `docs/INTAKE-TASKS.md` — phiếu giao việc T0–T7, mỗi task là một phiên agent
-- `docs/INTAKE-PLUGIN.md` — đặc tả thiết kế
+Bốn nguyên nhân độc lập, phát hiện từ một lần chạy thật với prompt *"Hình hộp chữ
+nhật có chiều cao là 5 và diện tích mặt đáy là 4"*: model tự viết `style.points` cho
+hình khối rồi lặp lại cái sai 5 lần; không có vòng đời object nên 24 object chồng lên
+nhau; `_compile_fit_to_frame` scale theo từng scene nên cùng một hình ra hai cỡ; và
+stage repair sinh lại toàn bộ spec một lần, hỏng là mất 61 giây.
 
-Nội dung: chèn một stage LLM rẻ (Creative Brief) trước `create_math_plan` để người
-dùng chốt hướng dàn dựng trước khi tốn token và thời gian render, kèm một hợp đồng
-chống-đầu-vào-sai (`run_intake` không bao giờ raise) và phần dọn legacy bắt buộc
-(`llm/stages.py`, gỡ 5 stage đang lặp trong 3 provider class).
+Spec và review thật của lần chạy đó đã lưu ở `tests/fixtures/regression/` — dùng làm
+fixture nghiệm thu, vì đây đúng loại bug "spec hợp lệ, Python hợp lệ, ảnh sai" ở §3.4
+mà unit test hiện không bắt được.
 
-Các mục 4.1–4.3 dưới đây là backlog **sau** khi Intake xong.
+**Đã xong:** `docs/INTAKE-TASKS.md` T0–T7 (Intake Plugin, đặc tả ở
+`docs/INTAKE-PLUGIN.md`). Các mục 4.1–4.3 dưới đây là backlog sau T8–T12.
 
 ### 4.1. Harness đo generality bằng benchmark thật
+
+> **Đã có bản tối thiểu:** `scripts/measure_generality.py` — 15 prompt phổ thông chưa
+> từng xuất hiện trong dự án, chạy một lượt, không repair. **Baseline đo được
+> 2026-08-02: 5/15 dùng được.** Chấm bằng mắt trên ảnh render; chưa có chấm tự động.
+> Mọi thay đổi schema phải so với con số này, không phải so với số test xanh. Nhật ký
+> các lần đo ở `docs/SCHEMA-DESIGN.md` §10. Phần dưới đây (TheoremExplainBench, 240
+> mục, tách theo lĩnh vực) vẫn là đích đến đầy đủ.
 
 Hiện chỉ có 5 example **do chính chúng ta viết** — đó là một dạng fit cứng tinh
 vi: ta chỉ chứng minh được hệ thống chạy trên những cảnh ta đã biết là chạy được.

@@ -46,6 +46,7 @@ class DraftStore:
                     brief_json TEXT,
                     answers_json TEXT,
                     resolved_brief_json TEXT,
+                    math_plan_json TEXT,
                     scene_spec_json TEXT,
                     latest_job_id TEXT,
                     latest_revision_id TEXT,
@@ -56,6 +57,9 @@ class DraftStore:
                     ON drafts(updated_at DESC);
                 """
             )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(drafts)")}
+            if "math_plan_json" not in columns:
+                connection.execute("ALTER TABLE drafts ADD COLUMN math_plan_json TEXT")
 
     def create(self, prompt: str, *, config_id: str | None, brief: dict[str, Any]) -> dict[str, Any]:
         draft_id = f"draft_{uuid.uuid4().hex}"
@@ -96,6 +100,13 @@ class DraftStore:
             )
         return self.get(draft_id)
 
+    def save_math_plan(self, draft_id: str, math_plan: dict[str, Any]) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE drafts SET math_plan_json=?, updated_at=? WHERE id=?",
+                (json.dumps(math_plan, ensure_ascii=False), self._now(), draft_id),
+            )
+
     def save_job(self, draft_id: str, job_id: str) -> None:
         with self._connect() as connection:
             connection.execute("UPDATE drafts SET latest_job_id=?, updated_at=? WHERE id=?", (job_id, self._now(), draft_id))
@@ -122,6 +133,7 @@ class DraftStore:
         return {
             "id": row["id"], "status": row["status"], "prompt": row["prompt"], "config_id": row["config_id"],
             "brief": decode("brief_json"), "answers": decode("answers_json"), "resolved_brief": decode("resolved_brief_json"),
+            "math_plan": decode("math_plan_json"),
             "scene_spec": decode("scene_spec_json"), "latest_job_id": row["latest_job_id"], "latest_revision_id": row["latest_revision_id"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
         }

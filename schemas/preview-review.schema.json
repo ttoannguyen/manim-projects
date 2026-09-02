@@ -8,7 +8,7 @@
     "score": {"type": "number", "minimum": 0, "maximum": 1},
     "defects": {
       "type": "array",
-      "maxItems": 12,
+      "maxItems": 3,
       "items": {"type": "string", "minLength": 1, "maxLength": 500}
     },
     "strengths": {
@@ -18,7 +18,7 @@
     },
     "repair_instructions": {
       "type": "array",
-      "maxItems": 12,
+      "maxItems": 3,
       "items": {"type": "string", "minLength": 1, "maxLength": 500}
     }
   }

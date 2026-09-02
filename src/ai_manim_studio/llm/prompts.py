@@ -9,6 +9,10 @@ SHAPE_VOCABULARY = (
     "Với object type=shape, content phải là một trong: "
     + ", ".join(CANONICAL_SHAPES)
     + ". Dùng style.sides cho regular_polygon và star; style.radius cùng "
+    "Các primitive 3D box3d, prism, cylinder3d, cone3d, pyramid dùng phép "
+    "chiếu cabinet 45 độ; box3d nhận width, height, depth (cube dùng ba cạnh "
+    "bằng nhau), prism/cylinder3d/cone3d/pyramid nhận radius, height, sides; "
+    "không tự viết style.points cho hình khối. "
     "style.inner_radius cho annulus và star; style.start_angle và style.angle "
     "(đơn vị độ) cho arc; style.points cho polygon (từ 3 đỉnh trở lên) và line "
     "(đúng 2 điểm). Mỗi điểm trong style.points là [x, y], ví dụ "
@@ -27,6 +31,13 @@ SHAPE_VOCABULARY = (
     "khối, phân tử, mặt phẳng nghiêng đều dựng được theo cách đó. Không bao giờ "
     "được thay hình người dùng yêu cầu bằng một hình khác chỉ vì nó không có "
     "tên riêng."
+)
+
+ACTION_VOCABULARY = "create, write, transform, move, oscillate, highlight, fade_in, fade_out, wait"
+CAPABILITY_ENVELOPE = (
+    "CAPABILITY ENVELOPE — primitives: " + ", ".join(CANONICAL_SHAPES)
+    + "; actions: " + ACTION_VOCABULARY + ". Chỉ báo defect nếu ảnh vi phạm "
+    "đúng yêu cầu người dùng hoặc acceptance check; không tự thêm tiêu chí ngoài envelope."
 )
 
 MOTION_VOCABULARY = (
@@ -69,7 +80,10 @@ SCENE_COMPOSER_SYSTEM_PROMPT = (
     "nhau; dùng rotation_degrees khi cần. Text/latex phải tương phản với "
     "background_color. Bố cục và toàn bộ kích thước object phải nằm trong "
     "khung x=[-7,7], y=[-4,4]. Chỉ dựng đúng nội dung người dùng yêu cầu: "
-    "không đổi chủ đề, không thêm công thức hay hình minh họa không liên quan."
+    "không đổi chủ đề, không thêm công thức hay hình minh họa không liên quan. "
+    "Object đã khai báo vẫn còn trên màn hình ở mọi scene sau. Muốn dùng lại thì "
+    "tham chiếu đúng id cũ — đừng khai báo object mới cùng nội dung. Không cần nữa "
+    "thì phải fade_out."
 )
 
 PREVIEW_REVIEW_SYSTEM_PROMPT = (
@@ -83,13 +97,14 @@ PREVIEW_REVIEW_SYSTEM_PROMPT = (
     "animation hay chứng minh mà người dùng không hỏi, và không báo lỗi cắt chữ "
     "hay sai màu nếu contact sheet cho thấy chúng đầy đủ và đọc được. Nếu người "
     "dùng chỉ yêu cầu dựng một hình, thì một hình vẽ đúng, cân đối và có nhãn rõ "
-    "ràng là approved. Trả đúng JSON theo schema."
+    "ràng là approved. " + CAPABILITY_ENVELOPE + " Trả đúng JSON theo schema."
 )
 
 SCENE_SPEC_REPAIR_SYSTEM_PROMPT = (
-    "Bạn là Scene Composer repair specialist. Trả về toàn bộ SceneSpec đã sửa "
-    "theo schema. Giữ nguyên chủ đề và toán học từ MathPlan, sửa đúng mọi defect "
-    "của visual review, tránh overlap/crop, dùng tọa độ và kích thước nhất quán. "
+    "Bạn là Scene Composer repair specialist. Chỉ trả về patch JSON gồm mảng "
+    "operations; không trả lại toàn bộ SceneSpec. Mỗi operation phải là một "
+    "trong add_object, set_style, remove_object, set_content. Bỏ qua thay đổi "
+    "không cần thiết, giữ nguyên chủ đề và toán học, sửa đúng defect visual. "
     + SHAPE_VOCABULARY
     + " Mỗi action transform phải có đúng hai target_ids. Không giải thích ngoài JSON."
 )

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-manim-studio.local/schemas/scene-spec-patch.schema.json",
+  "title": "SceneSpec repair patch",
+  "anyOf": [
+    {"type": "object", "additionalProperties": false, "required": ["operations"], "properties": {"operations": {"type": "array", "maxItems": 32, "items": {"type": "object"}}}},
+    {"type": "object", "required": ["schema_version", "title", "language", "aspect_ratio", "duration_seconds", "scenes"], "properties": {"schema_version": {"const": "1.0"}, "title": {"type": "string"}, "language": {"type": "string"}, "aspect_ratio": {"type": "string"}, "duration_seconds": {"type": "number"}, "scenes": {"type": "array"}}, "additionalProperties": true}
+  ]
+}

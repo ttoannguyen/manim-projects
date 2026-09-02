@@ -33,6 +33,7 @@ from ai_manim_studio.llm.providers import (
     _deduplicate_scene_objects,
     _normalize_derived_durations,
     _normalize_known_geometry,
+    _openai_base_url,
     _strict_response_schema,
 )
 
@@ -171,6 +172,69 @@ class OpenRouterProviderTests(unittest.IsolatedAsyncioTestCase):
 
 
 class OpenAICompatibleConnectionTests(unittest.IsolatedAsyncioTestCase):
+    def test_direct_deepseek_provider_uses_official_api_defaults(self) -> None:
+        config = LLMConfigSecret(
+            config=LLMConfig(
+                id="llm_deepseek",
+                name="DeepSeek direct",
+                provider="deepseek",
+                base_url="https://api.deepseek.com",
+                storyboard_model="deepseek-v4-flash",
+                is_active=True,
+                has_api_key=True,
+                api_key_hint="sha256:test",
+                created_at="2026-01-01T00:00:00+00:00",
+                updated_at="2026-01-01T00:00:00+00:00",
+            ),
+            api_key="deepseek-key",
+        )
+
+        provider = SceneSpecProviderFactory(EXAMPLE).create(config)
+
+        self.assertIsInstance(provider, OpenAICompatibleProvider)
+        self.assertEqual(_openai_base_url(config), "https://api.deepseek.com")
+        self.assertEqual(provider._response_format_mode, "json_object")
+        self.assertFalse(provider.supports_vision())
+
+    def test_novita_sdk_base_url_is_normalized_for_raw_rest_calls(self) -> None:
+        config = LLMConfigSecret(
+            config=LLMConfig(
+                id="llm_novita",
+                name="Novita DeepSeek",
+                provider="novita",
+                base_url="https://api.novita.ai/openai",
+                storyboard_model="deepseek/deepseek-v4-flash-0731",
+                is_active=True,
+                has_api_key=True,
+                api_key_hint="sha256:test",
+                created_at="2026-01-01T00:00:00+00:00",
+                updated_at="2026-01-01T00:00:00+00:00",
+            ),
+            api_key="novita-key",
+        )
+        provider = SceneSpecProviderFactory(EXAMPLE).create(config)
+
+        self.assertIsInstance(provider, OpenAICompatibleProvider)
+        self.assertEqual(_openai_base_url(config), "https://api.novita.ai/openai/v1")
+        self.assertFalse(provider.supports_vision())
+
+    def test_novita_can_use_a_separate_vision_review_model(self) -> None:
+        base = SceneSpecRepairTests._config()
+        config = LLMConfigSecret(
+            config=LLMConfig(
+                **{
+                    **base.config.__dict__,
+                    "provider": "novita",
+                    "base_url": "https://api.novita.ai/openai",
+                    "storyboard_model": "deepseek/deepseek-v4-flash-0731",
+                    "review_model": "qwen/qwen2.5-vl-72b-instruct",
+                }
+            ),
+            api_key=base.api_key,
+        )
+
+        self.assertTrue(OpenAICompatibleProvider(config).supports_vision())
+
     async def test_connection_checks_configured_model(self) -> None:
         provider = OpenAICompatibleProvider(SceneSpecRepairTests._config())
         provider._request = AsyncMock(  # type: ignore[method-assign]
@@ -197,6 +261,72 @@ class OpenAICompatibleConnectionTests(unittest.IsolatedAsyncioTestCase):
         message = await provider.test_connection()
 
         self.assertIn("API key và model", message)
+
+    async def test_unsupported_response_formats_fall_back_to_plain_json(
+        self,
+    ) -> None:
+        config = LLMConfigSecret(
+            config=LLMConfig(
+                id="llm_novita_payload",
+                name="Novita DeepSeek",
+                provider="novita",
+                base_url="https://api.novita.ai/openai",
+                storyboard_model="deepseek/deepseek-v4-flash-0731",
+                is_active=True,
+                has_api_key=True,
+                api_key_hint="sha256:test",
+                created_at="2026-01-01T00:00:00+00:00",
+                updated_at="2026-01-01T00:00:00+00:00",
+            ),
+            api_key="novita-key",
+        )
+        provider = OpenAICompatibleProvider(config)
+        plan = {
+            "title": "Pythagoras",
+            "language": "vi",
+            "learning_objective": "Hiểu quan hệ diện tích.",
+            "key_facts": [],
+            "formulas": [],
+            "visual_proof": "Dựng hình minh họa.",
+            "misconceptions": [],
+        }
+        provider._request = AsyncMock(  # type: ignore[method-assign]
+            side_effect=[
+                LLMProviderError(
+                    "Provider trả HTTP 400: model does not support "
+                    "'json_schema'; supported formats: json_object"
+                ),
+                LLMProviderError(
+                    'Provider trả HTTP 400: {"type":"invalid_request_error"}'
+                ),
+                {"choices": [{"message": {"content": json.dumps(plan)}}]},
+            ]
+        )
+
+        await provider.create_math_plan("Pythagoras")
+
+        self.assertEqual(provider._request.await_count, 3)
+        first_payload = provider._request.await_args_list[0].kwargs["json_body"]
+        second_payload = provider._request.await_args_list[1].kwargs["json_body"]
+        third_payload = provider._request.await_args_list[2].kwargs["json_body"]
+        self.assertEqual(first_payload["response_format"]["type"], "json_schema")
+        self.assertEqual(second_payload["response_format"], {"type": "json_object"})
+        self.assertNotIn("response_format", third_payload)
+        self.assertEqual(provider._response_format_mode, "text")
+
+        provider._request.reset_mock()
+        provider._request.side_effect = None
+        provider._request.return_value = {
+            "choices": [{"message": {"content": json.dumps(plan)}}]
+        }
+        await provider.create_math_plan("Pythagoras lần hai")
+
+        provider._request.assert_awaited_once()
+        remembered_payload = provider._request.await_args.kwargs["json_body"]
+        self.assertEqual(
+            remembered_payload.get("response_format"),
+            None,
+        )
 
 
 class StagedPlanningTests(unittest.IsolatedAsyncioTestCase):

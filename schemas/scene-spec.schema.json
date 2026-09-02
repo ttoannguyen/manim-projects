@@ -142,7 +142,8 @@
             "shape",
             "axes",
             "arrow",
-            "plot"
+            "plot",
+            "component"
           ]
         },
         "content": {
@@ -214,6 +215,11 @@
           "exclusiveMinimum": 0,
           "maximum": 8
         },
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 20
+        },
         "radius": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -277,6 +283,40 @@
             "minimum": -1000,
             "maximum": 1000
           }
+        },
+        "anchor": {
+          "description": "Id của object đã khai báo trước đó để neo vào. Manim tự tính vị trí nên không bao giờ chồng lên anchor.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "anchor_position": {
+          "description": "Đặt ở phía nào so với anchor.",
+          "enum": [
+            "right",
+            "left",
+            "above",
+            "below",
+            "center"
+          ]
+        },
+        "anchor_gap": {
+          "description": "Khoảng cách tới anchor, đơn vị Manim.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "edge": {
+          "description": "Ghim vào mép khung. Dùng cho tiêu đề và kết luận.",
+          "enum": [
+            "UP",
+            "DOWN",
+            "LEFT",
+            "RIGHT",
+            "UL",
+            "UR",
+            "DL",
+            "DR"
+          ]
         }
       }
     },

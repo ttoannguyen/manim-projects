@@ -2,6 +2,7 @@ export type ProviderKind =
   | "demo"
   | "groq"
   | "novita"
+  | "deepseek"
   | "openrouter"
   | "gemini"
   | "openai_compatible";
@@ -35,6 +36,9 @@ export interface LLMConfig {
   provider: ProviderKind;
   base_url: string;
   storyboard_model: string;
+  math_model: string | null;
+  scene_model: string | null;
+  review_model: string | null;
   is_active: boolean;
   has_api_key: boolean;
   api_key_hint: string | null;
@@ -47,6 +51,9 @@ export interface LLMConfigPayload {
   provider: ProviderKind;
   base_url: string;
   storyboard_model: string;
+  math_model?: string | null;
+  scene_model?: string | null;
+  review_model?: string | null;
   api_key: string | null;
   is_active?: boolean;
   replace_api_key?: boolean;

@@ -98,7 +98,8 @@ environment. Admin UI tại `/admin` lưu các field sau trong SQLite:
 
 - Tên cấu hình và loại provider.
 - Base URL.
-- Storyboard model.
+- Model mặc định cho Storyboard và các stage chưa có model riêng.
+- Model tùy chọn cho Math, Scene và Review.
 - Trạng thái active.
 - API key đã mã hóa.
 
@@ -112,7 +113,19 @@ Provider hỗ trợ ban đầu:
 - `demo`: deterministic, không gọi network hoặc cần key.
 - `groq`: OpenAI-compatible Chat Completions với JSON Schema.
 - `novita`: Novita OpenAI-compatible API tại
-  `https://api.novita.ai/openai/v1`; model phải hỗ trợ Structured Outputs.
+  `https://api.novita.ai/openai`; adapter tự nối `/v1` khi gọi REST. Mặc định
+  dùng `deepseek/deepseek-v4-flash-0731`, nhưng có thể nhập model Novita khác
+  cho Storyboard, Math, Scene và Review. Model phải hỗ trợ Structured Outputs;
+  model Review phải có vision nếu muốn đánh giá ảnh render. Adapter thử
+  Structured Outputs `json_schema` trước; nếu endpoint báo chỉ hỗ trợ
+  `json_object`, nó tự chuyển chế độ. Nếu endpoint tiếp tục từ chối
+  `json_object` bằng lỗi request 400, adapter bỏ `response_format`, yêu cầu JSON
+  qua prompt và vẫn kiểm tra schema cục bộ. Chế độ dùng được được ghi nhớ cho
+  các stage tiếp theo. Sampling dùng mặc định của model, không gán cứng theo tên.
+- `deepseek`: API OpenAI-compatible chính thức tại `https://api.deepseek.com`;
+  preset `deepseek-v4-flash`, có thể đổi sang `deepseek-v4-pro`. Provider dùng
+  JSON Output (`json_object`) và không bật visual review vì API model hiện tại
+  không nhận ảnh.
 - `openrouter`: OpenRouter Chat Completions qua `https://openrouter.ai/api/v1`.
 - `openai_compatible`: endpoint Chat Completions tùy chỉnh.
 - `gemini`: Generate Content với structured JSON response.

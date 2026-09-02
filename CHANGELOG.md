@@ -13,22 +13,35 @@ phải bug chờ sửa mà là ranh giới thiết kế hiện tại — biết 
 
 ## [Chưa phát hành]
 
-### Đang triển khai
+### Đã thêm — Intake Plugin (T0–T7 xong, chưa gắn tag)
 
-- **Intake Plugin** — một stage LLM (Creative Brief) đặt trước `create_math_plan`,
-  cho người dùng chốt hướng dàn dựng trước khi tốn token và thời gian render.
-  Thiết kế: `docs/INTAKE-PLUGIN.md`. Phiếu giao việc: `docs/INTAKE-TASKS.md` (T0–T7).
-  Chưa có phần nào được implement.
-
-Dự kiến kèm theo:
-
-- `llm/stages.py` — gỡ 5 stage đang được implement lặp trong 3 provider class thành
-  dataclass `Stage`. Refactor không đổi hành vi; `providers.py` từ 1649 xuống ~600 dòng.
+- **Creative Brief** — một stage LLM đặt trước `create_math_plan`, cho người dùng chốt
+  hướng dàn dựng trước khi tốn token và thời gian render. Thiết kế:
+  `docs/INTAKE-PLUGIN.md`.
 - `intake/` — package portable, không phụ thuộc web/db, có test AST canh ranh giới.
+  `run_intake` không bao giờ raise: prompt rỗng, rác, lạc đề hay injection đều trả một
+  brief hợp lệ. Đầu vào bị lớp triage bắt **không tốn một token nào**.
+- `llm/stages.py` — 5 stage trước đây được implement lặp trong 3 provider class nay là
+  dataclass `Stage`. Refactor không đổi hành vi.
 - `POST /api/drafts`, `/answers`, `/generate`, `/revise` — nhóm endpoint mới. Các
-  endpoint hiện có **không đổi**.
-- Vòng revise: sửa animation bằng câu lệnh tiếng Việt, dùng lại SceneSpec đã lưu,
-  bỏ qua MathPlan và Storyboard.
+  endpoint hiện có **không đổi**; `resolved_brief=None` cho hành vi giống hệt trước.
+- Vòng revise: sửa animation bằng câu lệnh tiếng Việt, dùng lại SceneSpec đã lưu, bỏ
+  qua MathPlan và Storyboard.
+- `schemas/` và `examples/` chuyển sang package data — chạy được ngoài source checkout.
+- 93 → 135 unit test.
+
+### Đang triển khai — chất lượng render (T8–T12)
+
+`docs/RENDER-QUALITY-TASKS.md`. Chưa có phần nào được implement.
+
+- Primitive hình khối (`box3d`, `prism`, `cylinder3d`, `cone3d`, `pyramid`) sinh bằng
+  phép chiếu trong compiler, thay vì để LLM tự viết `style.points`.
+- Vòng đời object: gộp object trùng nội dung, tự chèn `fade_out` cho object không còn
+  được tham chiếu, scale một lần trên toàn spec thay vì theo từng scene.
+- Repair trả danh sách thao tác thay vì sinh lại toàn bộ SceneSpec.
+- Reviewer biết giới hạn của compiler; `defects` giới hạn 3 mục.
+- Model cấu hình riêng cho từng stage; prefetch MathPlan trong lúc người dùng trả lời
+  brief.
 
 ---
 

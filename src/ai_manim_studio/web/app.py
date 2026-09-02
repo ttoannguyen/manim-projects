@@ -27,7 +27,7 @@ from ai_manim_studio.intake import run_intake
 from ai_manim_studio.intake.resolve import brief_context, resolve_brief
 from ai_manim_studio.intake.triage import sanitize
 from ai_manim_studio.llm import LLMProviderError, SceneSpecProviderFactory
-from ai_manim_studio.llm.stages import SCENE_SPEC_REVISE, StageContext
+from ai_manim_studio.llm.stages import MATH_PLAN, SCENE_SPEC, SCENE_SPEC_REVISE, StageContext
 from ai_manim_studio.jobs import JobNotFoundError, JobStore
 from ai_manim_studio.pipeline import (
     LocalRevisionPipeline,
@@ -44,6 +44,9 @@ class LLMConfigCreate(BaseModel):
     provider: str
     base_url: str = ""
     storyboard_model: str = Field(min_length=1, max_length=200)
+    math_model: str | None = Field(default=None, max_length=200)
+    scene_model: str | None = Field(default=None, max_length=200)
+    review_model: str | None = Field(default=None, max_length=200)
     api_key: str | None = Field(default=None, max_length=1000)
     is_active: bool = False
 
@@ -53,6 +56,9 @@ class LLMConfigUpdate(BaseModel):
     provider: str
     base_url: str = ""
     storyboard_model: str = Field(min_length=1, max_length=200)
+    math_model: str | None = Field(default=None, max_length=200)
+    scene_model: str | None = Field(default=None, max_length=200)
+    review_model: str | None = Field(default=None, max_length=200)
     api_key: str | None = Field(default=None, max_length=1000)
     replace_api_key: bool = False
 
@@ -172,6 +178,9 @@ def create_app(
             draft = draft_store.get(draft_id)
             resolved = resolve_brief(draft.get("brief"), payload.answers, payload.concept_id)
             saved = draft_store.save_answers(draft_id, payload.answers, resolved.to_dict())
+            task = asyncio.create_task(prefetch_math_plan(draft))
+            background_tasks.add(task)
+            task.add_done_callback(background_tasks.discard)
         except DraftNotFoundError as exc:
             raise HTTPException(status_code=404, detail="Không tìm thấy draft.") from exc
         except DraftStateError as exc:
@@ -180,6 +189,19 @@ def create_app(
             "id": saved["id"], "status": saved["status"], "resolved_brief": saved["resolved_brief"],
             "ignored_answers": resolved.ignored_answers, "preview_context": brief_context(resolved),
         }
+
+    async def prefetch_math_plan(draft: dict[str, Any]) -> None:
+        """Start Math Director as soon as intake answers are accepted."""
+
+        try:
+            if draft.get("math_plan"):
+                return
+            stored = config_store.get(draft.get("config_id"), include_secret=True) if draft.get("config_id") else config_store.get_active(include_secret=True)
+            provider = provider_factory.create(stored)
+            math_plan = await provider.run_stage(MATH_PLAN, StageContext(prompt=draft["prompt"]))
+            draft_store.save_math_plan(draft["id"], math_plan)
+        except Exception as exc:
+            logger.info("MathPlan prefetch failed for %s: %s", draft.get("id"), exc)
 
     @app.post("/api/drafts/{draft_id}/generate", status_code=202)
     async def generate_draft(draft_id: str, payload: DraftGenerateRequest) -> dict[str, Any]:
@@ -407,6 +429,7 @@ def create_app(
                 GenerateRequest(prompt=draft["prompt"], config_id=draft.get("config_id"), render=payload.render, video_quality=payload.video_quality),
                 report,
                 resolved_brief=resolved,
+                prefetched_math_plan=draft.get("math_plan"),
             )
             job_store.update(job_id, status="completed", stage="completed", progress=100, result=result)
             draft_store.save_result(draft_id, status="done", scene_spec=result.get("scene_spec"), revision_id=(result.get("artifacts") or {}).get("revision_id"))
@@ -420,6 +443,7 @@ def create_app(
         report: Callable[[str, int, str], None],
         *,
         resolved_brief: Any = None,
+        prefetched_math_plan: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if payload.video_quality not in {"preview", "final"}:
             raise ValueError("video_quality phải là preview hoặc final.")
@@ -453,7 +477,7 @@ def create_app(
         context = brief_context(resolved_brief)
         staged_prompt = payload.prompt + ("\n\n" + context if context else "")
         report("math_planning", 12, "Math Director đang lập MathPlan.")
-        math_plan = await provider.create_math_plan(staged_prompt)
+        math_plan = prefetched_math_plan or await provider.create_math_plan(payload.prompt)
         report(
             "storyboarding",
             22,
@@ -468,10 +492,14 @@ def create_app(
             32,
             "Scene Composer đang tạo SceneSpec từ kế hoạch.",
         )
-        scene_spec = await provider.create_scene_spec(
-            staged_prompt,
-            math_plan,
-            storyboard,
+        scene_spec = await provider.run_stage(
+            SCENE_SPEC,
+            StageContext(
+                prompt=staged_prompt,
+                math_plan=math_plan,
+                storyboard=storyboard,
+                extra={"quality_normalization": True},
+            ),
         )
         report("validating", 45, "SceneSpec hợp lệ; mọi target và duration đã khớp.")
 

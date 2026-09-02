@@ -18,7 +18,8 @@ import type { LLMConfig, LLMConfigPayload, ProviderKind } from "../types";
 
 const defaults: Record<ProviderKind, { baseUrl: string; model: string }> = {
   groq: { baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-20b" },
-  novita: { baseUrl: "https://api.novita.ai/openai/v1", model: "nvidia/nemotron-3-nano-30b-a3b" },
+  novita: { baseUrl: "https://api.novita.ai/openai", model: "deepseek/deepseek-v4-flash-0731" },
+  deepseek: { baseUrl: "https://api.deepseek.com", model: "deepseek-v4-flash" },
   openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-oss-20b:free" },
   gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash-lite" },
   openai_compatible: { baseUrl: "https://api.openai.com/v1", model: "" },
@@ -27,9 +28,12 @@ const defaults: Record<ProviderKind, { baseUrl: string; model: string }> = {
 
 const emptyForm: LLMConfigPayload = {
   name: "",
-  provider: "groq",
-  base_url: defaults.groq.baseUrl,
-  storyboard_model: defaults.groq.model,
+  provider: "novita",
+  base_url: defaults.novita.baseUrl,
+  storyboard_model: defaults.novita.model,
+  math_model: null,
+  scene_model: null,
+  review_model: null,
   api_key: null,
   is_active: false,
 };
@@ -70,6 +74,9 @@ export function AdminPage() {
       provider: config.provider,
       base_url: config.base_url,
       storyboard_model: config.storyboard_model,
+      math_model: config.math_model,
+      scene_model: config.scene_model,
+      review_model: config.review_model,
       api_key: null,
       is_active: config.is_active,
       replace_api_key: false,
@@ -186,6 +193,7 @@ export function AdminPage() {
               <select className="field" onChange={(event) => changeProvider(event.target.value as ProviderKind)} value={form.provider}>
                 <option value="groq">Groq</option>
                 <option value="novita">Novita AI</option>
+                <option value="deepseek">DeepSeek API</option>
                 <option value="openrouter">OpenRouter</option>
                 <option value="gemini">Google Gemini</option>
                 <option value="openai_compatible">OpenAI-compatible</option>
@@ -195,11 +203,20 @@ export function AdminPage() {
             <Field className="md:col-span-2" label="Base URL">
               <input className="field" onChange={(event) => setForm({ ...form, base_url: event.target.value })} placeholder="https://api.groq.com/openai/v1" required={form.provider !== "demo"} type="url" value={form.base_url} />
             </Field>
-            <Field label="Storyboard model">
-              <input className="field" onChange={(event) => setForm({ ...form, storyboard_model: event.target.value })} placeholder="openai/gpt-oss-20b" required value={form.storyboard_model} />
+            <Field label="Storyboard model · DeepSeek hoặc model khác">
+              <input className="field" onChange={(event) => setForm({ ...form, storyboard_model: event.target.value })} placeholder="deepseek/deepseek-v4-flash-0731" required value={form.storyboard_model} />
+            </Field>
+            <Field label="Math model · tùy chọn">
+              <input className="field" onChange={(event) => setForm({ ...form, math_model: event.target.value || null })} placeholder="Mặc định dùng Storyboard model" value={form.math_model ?? ""} />
+            </Field>
+            <Field label="Scene model · tùy chọn">
+              <input className="field" onChange={(event) => setForm({ ...form, scene_model: event.target.value || null })} placeholder="Mặc định dùng Storyboard model" value={form.scene_model ?? ""} />
+            </Field>
+            <Field label="Review model · tùy chọn">
+              <input className="field" onChange={(event) => setForm({ ...form, review_model: event.target.value || null })} placeholder="Mặc định dùng Storyboard model" value={form.review_model ?? ""} />
             </Field>
             <Field label={`API key ${editingId ? "· để trống để giữ key cũ" : "· được mã hóa"}`}>
-              <input autoComplete="new-password" className="field" onChange={(event) => setForm({ ...form, api_key: event.target.value || null })} placeholder="gsk_…" required={!editingId && form.provider !== "demo"} type="password" value={form.api_key ?? ""} />
+              <input autoComplete="new-password" className="field" onChange={(event) => setForm({ ...form, api_key: event.target.value || null })} placeholder="API key của provider…" required={!editingId && form.provider !== "demo"} type="password" value={form.api_key ?? ""} />
             </Field>
             <label className="flex cursor-pointer items-center gap-3 text-sm text-zinc-300 md:col-span-2">
               <input checked={Boolean(form.is_active)} className="peer sr-only" onChange={(event) => setForm({ ...form, is_active: event.target.checked })} type="checkbox" />

@@ -31,6 +31,9 @@ class LLMConfig:
     api_key_hint: str | None
     created_at: str
     updated_at: str
+    math_model: str | None = None
+    scene_model: str | None = None
+    review_model: str | None = None
 
     def to_public_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -101,6 +104,7 @@ class LLMConfigStore:
         "demo",
         "groq",
         "novita",
+        "deepseek",
         "openrouter",
         "openai_compatible",
         "gemini",
@@ -129,6 +133,10 @@ class LLMConfigStore:
                 )
                 """
             )
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(llm_configs)")}
+            for name in ("math_model", "scene_model", "review_model"):
+                if name not in columns:
+                    connection.execute(f"ALTER TABLE llm_configs ADD COLUMN {name} TEXT")
 
     def ensure_demo_config(self) -> None:
         with self._connect() as connection:
@@ -189,6 +197,9 @@ class LLMConfigStore:
         storyboard_model: str,
         api_key: str | None,
         is_active: bool = False,
+        math_model: str | None = None,
+        scene_model: str | None = None,
+        review_model: str | None = None,
     ) -> LLMConfig:
         self._validate(name, provider, base_url, storyboard_model, api_key)
         config_id = f"llm_{uuid.uuid4().hex}"
@@ -202,10 +213,10 @@ class LLMConfigStore:
                 connection.execute(
                     """
                     INSERT INTO llm_configs (
-                        id, name, provider, base_url, storyboard_model,
+                        id, name, provider, base_url, storyboard_model, math_model, scene_model, review_model,
                         encrypted_api_key, api_key_hint, is_active,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         config_id,
@@ -213,6 +224,9 @@ class LLMConfigStore:
                         provider,
                         base_url.rstrip("/"),
                         storyboard_model.strip(),
+                        math_model.strip() if math_model else None,
+                        scene_model.strip() if scene_model else None,
+                        review_model.strip() if review_model else None,
                         encrypted_key,
                         hint,
                         int(is_active),
@@ -234,6 +248,9 @@ class LLMConfigStore:
         storyboard_model: str,
         api_key: str | None,
         replace_api_key: bool,
+        math_model: str | None = None,
+        scene_model: str | None = None,
+        review_model: str | None = None,
     ) -> LLMConfig:
         existing = self.get(config_id, include_secret=False)
         effective_key = api_key if replace_api_key else (
@@ -246,6 +263,9 @@ class LLMConfigStore:
             provider,
             base_url.rstrip("/"),
             storyboard_model.strip(),
+            math_model.strip() if math_model else None,
+            scene_model.strip() if scene_model else None,
+            review_model.strip() if review_model else None,
             now,
         ]
         key_sql = ""
@@ -264,7 +284,7 @@ class LLMConfigStore:
                     f"""
                     UPDATE llm_configs
                     SET name = ?, provider = ?, base_url = ?,
-                        storyboard_model = ?, updated_at = ?
+                        storyboard_model = ?, math_model = ?, scene_model = ?, review_model = ?, updated_at = ?
                         {key_sql}
                     WHERE id = ?
                     """,
@@ -339,12 +359,20 @@ class LLMConfigStore:
             raise ConfigStoreError(
                 "OpenRouter phải dùng Base URL https://openrouter.ai/api/v1."
             )
-        if provider == "novita" and not base_url.startswith(
-            "https://api.novita.ai/openai/v1"
+        normalized_base_url = base_url.rstrip("/")
+        if provider == "novita" and not (
+            normalized_base_url == "https://api.novita.ai"
+            or normalized_base_url.startswith("https://api.novita.ai/")
         ):
             raise ConfigStoreError(
-                "Novita phải dùng Base URL "
-                "https://api.novita.ai/openai/v1."
+                "Novita phải dùng endpoint thuộc https://api.novita.ai/."
+            )
+        if provider == "deepseek" and not (
+            normalized_base_url == "https://api.deepseek.com"
+            or normalized_base_url.startswith("https://api.deepseek.com/")
+        ):
+            raise ConfigStoreError(
+                "DeepSeek phải dùng endpoint thuộc https://api.deepseek.com/."
             )
 
     @staticmethod
@@ -367,4 +395,7 @@ class LLMConfigStore:
             api_key_hint=row["api_key_hint"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
+            math_model=row["math_model"],
+            scene_model=row["scene_model"],
+            review_model=row["review_model"],
         )

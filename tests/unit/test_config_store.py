@@ -78,18 +78,80 @@ class LLMConfigStoreTests(unittest.TestCase):
                     name="Novita",
                     provider="novita",
                     base_url="https://api.openai.com/v1",
-                    storyboard_model="nvidia/nemotron-3-nano-30b-a3b",
+                    storyboard_model="deepseek/deepseek-v4-flash-0731",
                     api_key="novita-key",
                 )
 
             config = store.create(
                 name="Novita",
                 provider="novita",
-                base_url="https://api.novita.ai/openai/v1",
-                storyboard_model="nvidia/nemotron-3-nano-30b-a3b",
+                base_url="https://api.novita.ai/openai",
+                storyboard_model="deepseek/deepseek-v4-flash-0731",
                 api_key="novita-key",
             )
             self.assertEqual(config.provider, "novita")
+
+            legacy_config = store.create(
+                name="Novita REST",
+                provider="novita",
+                base_url="https://api.novita.ai/openai/v1",
+                storyboard_model="qwen/qwen3-235b-a22b-instruct-2507",
+                api_key="novita-key",
+            )
+            self.assertEqual(
+                legacy_config.base_url,
+                "https://api.novita.ai/openai/v1",
+            )
+
+    def test_novita_accepts_an_alternate_official_api_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            root = Path(temporary_dir)
+            store = LLMConfigStore(
+                root / "app.db",
+                SecretBox(root / "llm-config.key"),
+            )
+            store.initialize()
+
+            config = store.create(
+                name="Novita custom path",
+                provider="novita",
+                base_url="https://api.novita.ai/custom/v2",
+                storyboard_model="future/model",
+                api_key="novita-key",
+            )
+
+            self.assertEqual(
+                config.base_url,
+                "https://api.novita.ai/custom/v2",
+            )
+
+    def test_deepseek_accepts_only_its_official_api_domain(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            root = Path(temporary_dir)
+            store = LLMConfigStore(
+                root / "app.db",
+                SecretBox(root / "llm-config.key"),
+            )
+            store.initialize()
+
+            with self.assertRaisesRegex(ConfigStoreError, "DeepSeek"):
+                store.create(
+                    name="DeepSeek sai endpoint",
+                    provider="deepseek",
+                    base_url="https://api.novita.ai/openai",
+                    storyboard_model="deepseek-v4-flash",
+                    api_key="deepseek-key",
+                )
+
+            config = store.create(
+                name="DeepSeek",
+                provider="deepseek",
+                base_url="https://api.deepseek.com",
+                storyboard_model="deepseek-v4-flash",
+                api_key="deepseek-key",
+            )
+
+            self.assertEqual(config.provider, "deepseek")
 
 
 if __name__ == "__main__":

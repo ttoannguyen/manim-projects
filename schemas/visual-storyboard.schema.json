@@ -9,7 +9,7 @@
     "beats": {
       "type": "array",
       "minItems": 2,
-      "maxItems": 12,
+      "maxItems": 5,
       "items": {
         "type": "object",
         "additionalProperties": false,

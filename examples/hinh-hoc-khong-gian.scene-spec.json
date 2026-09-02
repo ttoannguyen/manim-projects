@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "title": "Các khối không gian",
+  "language": "vi",
+  "aspect_ratio": "16:9",
+  "duration_seconds": 8,
+  "theme": {
+    "background_color": "#101820",
+    "primary_color": "#7FDBFF",
+    "secondary_color": "#FFD166",
+    "text_color": "#FFFFFF"
+  },
+  "scenes": [
+    {
+      "id": "box3d_demo",
+      "description": "Hình hộp chữ nhật với các cạnh khuất nét đứt.",
+      "duration_seconds": 8,
+      "objects": [
+        {"id": "box", "type": "shape", "content": "box3d", "style": {"width": 4, "height": 3, "depth": 2, "x": -2, "y": 0, "color": "#7FDBFF", "fill_color": "#22577A"}},
+        {"id": "prism", "type": "shape", "content": "prism", "style": {"sides": 5, "radius": 1.4, "height": 3, "x": 2, "y": 0, "color": "#FFD166", "fill_color": "#8C5A00"}},
+        {"id": "label", "type": "text", "content": "Khối 3D chiếu cabinet", "style": {"font_size": 28, "x": 0, "y": -3}}
+      ],
+      "actions": [
+        {"type": "create", "target_ids": ["box", "prism"], "duration_seconds": 2},
+        {"type": "write", "target_ids": ["label"], "duration_seconds": 1},
+        {"type": "wait", "target_ids": [], "duration_seconds": 5}
+      ]
+    }
+  ]
+}

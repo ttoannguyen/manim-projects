@@ -432,6 +432,7 @@ def _suggest_models(model_ids: list[str], *, limit: int = 8) -> list[str]:
         "qwen",
         "mistral",
         "nemotron",
+        "deepseek",
     )
     preferred = [
         model_id
@@ -627,6 +628,89 @@ def _normalize_derived_durations(scene_spec: Any) -> list[str]:
         )
         scene_spec["duration_seconds"] = normalized_total
     return changes
+
+
+def _cap_wait_actions(scene_spec: Any, maximum: float = 2.5) -> list[str]:
+    """Keep deliberate pauses short enough that one action cannot stall a video."""
+
+    changes: list[str] = []
+    if not isinstance(scene_spec, dict):
+        return changes
+    for scene in scene_spec.get("scenes", []):
+        for action in scene.get("actions", []):
+            if action.get("type") != "wait":
+                continue
+            duration = action.get("duration_seconds")
+            if isinstance(duration, (int, float)) and duration > maximum:
+                action["duration_seconds"] = maximum
+                changes.append(f"{scene.get('id', '?')}: wait {duration}→{maximum}")
+    return changes
+
+
+def _normalize_scene_lifecycle(scene_spec: Any) -> list[str]:
+    """Close objects when their last scene reference has finished.
+
+    A wait at the end of a scene is converted into the fade-out budget, so the
+    duration remains unchanged. Axes are kept alive when a later plot needs them.
+    """
+
+    if not isinstance(scene_spec, dict) or not isinstance(scene_spec.get("scenes"), list):
+        return []
+    scenes = scene_spec["scenes"]
+    last_use: dict[str, int] = {}
+    for index, scene in enumerate(scenes):
+        for obj in scene.get("objects", []):
+            if isinstance(obj, dict) and isinstance(obj.get("id"), str):
+                last_use[obj["id"]] = index
+        for action in scene.get("actions", []):
+            for target in action.get("target_ids", []):
+                if isinstance(target, str):
+                    last_use[target] = index
+    axes_ids = {
+        obj.get("id")
+        for scene in scenes
+        for obj in scene.get("objects", [])
+        if isinstance(obj, dict) and obj.get("type") == "axes"
+    }
+    last_plot = max(
+        (index for index, scene in enumerate(scenes)
+         if any(isinstance(obj, dict) and obj.get("type") == "plot" for obj in scene.get("objects", []))),
+        default=-1,
+    )
+    if last_plot >= 0:
+        for axes_id in axes_ids:
+            if isinstance(axes_id, str):
+                last_use[axes_id] = max(last_use.get(axes_id, -1), last_plot)
+    notes: list[str] = []
+    for index, scene in enumerate(scenes):
+        candidates = [
+            obj for obj in scene.get("objects", [])
+            if isinstance(obj, dict) and last_use.get(obj.get("id")) == index
+        ]
+        if not candidates:
+            continue
+        object_ids = [obj.get("id") for obj in candidates if isinstance(obj.get("id"), str)]
+        if not object_ids:
+            continue
+        if any(
+            action.get("type") == "fade_out" and any(object_id in action.get("target_ids", []) for object_id in object_ids)
+            for action in scene.get("actions", [])
+        ):
+            continue
+        waits = [action for action in scene.get("actions", []) if action.get("type") == "wait"]
+        if not waits:
+            continue
+        wait = waits[-1]
+        fade_duration = float(wait["duration_seconds"])
+        scene["actions"].remove(wait)
+        scene["actions"].append({
+            "type": "fade_out",
+            "target_ids": object_ids,
+            "duration_seconds": fade_duration,
+        })
+        notes.append(f"{','.join(object_ids)} fade_out ở cuối {scene.get('id', '?')}")
+    _normalize_derived_durations(scene_spec)
+    return notes
 
 
 def _normalize_known_geometry(
@@ -862,4 +946,44 @@ def _deduplicate_scene_objects(scene_spec: Any) -> list[str]:
                 seen.add(object_id)
             unique.append(scene_object)
         scene["objects"] = unique
+    return removed
+
+
+def _merge_identical_objects(scene_spec: Any) -> list[str]:
+    """Merge declarations with identical type/content/style, redirecting uses."""
+
+    if not isinstance(scene_spec, dict) or not isinstance(scene_spec.get("scenes"), list):
+        return []
+    scenes = scene_spec["scenes"]
+    first_by_fingerprint: dict[str, str] = {}
+    redirects: dict[str, str] = {}
+    removed: list[str] = []
+    for scene in scenes:
+        unique: list[dict[str, Any]] = []
+        for scene_object in scene.get("objects", []):
+            if not isinstance(scene_object, dict) or not isinstance(scene_object.get("id"), str):
+                unique.append(scene_object)
+                continue
+            object_id = scene_object["id"]
+            fingerprint = json.dumps(
+                {
+                    "type": scene_object.get("type"),
+                    "content": scene_object.get("content"),
+                    "style": scene_object.get("style", {}),
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            )
+            keeper = first_by_fingerprint.get(fingerprint)
+            if keeper is not None and keeper != object_id:
+                redirects[object_id] = keeper
+                removed.append(object_id)
+                continue
+            first_by_fingerprint.setdefault(fingerprint, object_id)
+            unique.append(scene_object)
+        scene["objects"] = unique
+    if redirects:
+        for scene in scenes:
+            for action in scene.get("actions", []):
+                action["target_ids"] = [redirects.get(target, target) for target in action.get("target_ids", [])]
     return removed

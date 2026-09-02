@@ -4,8 +4,15 @@
 > đặt trước pipeline sinh video hiện có, kèm phần dọn legacy bắt buộc và hợp đồng
 > chống-đầu-vào-sai.
 >
-> **Trạng thái:** thiết kế đã chốt, chưa implement. Đây là tài liệu *intent* —
-> khi code xong, cập nhật lại `docs/ARCHITECTURE.md` và `CLAUDE.md`.
+> **Trạng thái: ĐÃ IMPLEMENT** (`docs/INTAKE-TASKS.md` T0–T7, xong 2026-08-01).
+> Đây là tài liệu *thiết kế*, không phải mô tả code hiện tại — khi hai bên lệch nhau,
+> **code đúng, tài liệu này sai**. Nguồn mô tả code là `CLAUDE.md`.
+>
+> Sai lệch đã biết so với code thật:
+> - §1 ghi `providers.py` còn ~600 dòng; thực tế **814**, và phần lớn phần gỡ ra nằm ở
+>   `llm/legacy_helpers.py` (988 dòng) — file này không có trong bản đồ §1.
+> - §1 ghi schema ở `schemas/` (root); T7 đã chuyển sang `src/ai_manim_studio/schemas/`.
+>   Bản ở root vẫn còn nhưng **không được code đọc**.
 
 ---
 
@@ -18,8 +25,8 @@ toàn bộ chi phí đó.
 **Giải pháp:** chèn một stage LLM rẻ (~2-4s, một call) trước `create_math_plan`.
 Stage này trả về một **Creative Brief**: cách hệ thống hiểu yêu cầu, các giả định
 đã tự suy ra, tối đa 3 câu hỏi có sẵn lựa chọn, và 2-3 concept dàn dựng. Người dùng
-chốt trong UI, kết quả merge thành `resolved_brief` và bơm vào planning context của
-các stage sau.
+chốt trong UI, kết quả merge thành `resolved_brief` và bơm vào planning context từ
+Storyboard trở đi; MathPlan chỉ đọc prompt gốc nên có thể chạy song song.
 
 **Không xây agent harness.** Pipeline hiện tại đã là một agentic workflow có đường đi
 cố định — đúng cho bài toán này. Thứ đang thiếu là *human-in-the-loop*, không phải
@@ -762,6 +769,7 @@ CREATE TABLE IF NOT EXISTS drafts (
     brief_json          TEXT,
     answers_json        TEXT,
     resolved_brief_json TEXT,
+    math_plan_json      TEXT,            -- prefetch; chỉ phụ thuộc prompt gốc
     scene_spec_json     TEXT,            -- cho revise loop
     latest_job_id       TEXT,
     latest_revision_id  TEXT,
@@ -875,14 +883,14 @@ Tạo job đúng như hôm nay. Thay đổi duy nhất trong `build_generation_r
 ```python
 async def build_generation_result(payload, report, *, resolved_brief=None):
     ...
-    ctx_prefix = brief_context(resolved_brief)   # "" khi None → hành vi cũ y nguyên
-    math_plan = await provider.run_stage(
-        MATH_PLAN, StageContext(prompt=payload.prompt, resolved_brief=resolved_brief)
+    math_plan = prefetched_math_plan or await provider.run_stage(
+        MATH_PLAN, StageContext(prompt=payload.prompt)
     )
 ```
 
-`brief_context()` trả chuỗi rỗng khi `resolved_brief is None`. Nghĩa là **đường đi
-cũ không đổi một byte**, và test cũ vẫn xanh.
+MathPlan chỉ phụ thuộc prompt nên được prefetch ngay khi `answers` được chốt và lưu
+ở `drafts.math_plan_json`; nếu prefetch thất bại thì generate gọi lại bình thường.
+`resolved_brief` chỉ được bơm từ Storyboard trở đi, không đi vào MathPlan.
 
 Chuỗi bơm vào (giữ ngắn — nó đi kèm mọi stage sau):
 

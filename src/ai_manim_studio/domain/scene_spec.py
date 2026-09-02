@@ -40,6 +40,11 @@ CANONICAL_SHAPES: tuple[str, ...] = (
     "dot",
     "zigzag",
     "wave",
+    "box3d",
+    "prism",
+    "cylinder3d",
+    "cone3d",
+    "pyramid",
 )
 
 # Free-form spellings seen from LLM output. Vietnamese names appear because the
@@ -59,6 +64,18 @@ _SHAPE_ALIASES: dict[str, ShapeName] = {
     "elip": ShapeName("ellipse", None),
     "hinh_elip": ShapeName("ellipse", None),
     "hinh_bau_duc": ShapeName("ellipse", None),
+    "hinh_hop_chu_nhat": ShapeName("box3d", None),
+    "hinh_lap_phuong": ShapeName("box3d", None),
+    "khoi_hop": ShapeName("box3d", None),
+    "cube": ShapeName("box3d", None),
+    "hinh_tru": ShapeName("cylinder3d", None),
+    "cylinder": ShapeName("cylinder3d", None),
+    "hinh_non": ShapeName("cone3d", None),
+    "cone": ShapeName("cone3d", None),
+    "hinh_chop": ShapeName("pyramid", None),
+    "pyramid": ShapeName("pyramid", None),
+    "lang_tru": ShapeName("prism", None),
+    "prism": ShapeName("prism", None),
     "hinh_vuong": ShapeName("square", None),
     "hinh_chu_nhat": ShapeName("rectangle", None),
     "chu_nhat": ShapeName("rectangle", None),
@@ -326,6 +343,20 @@ def validate_scene_spec(
     _validate_semantics(scene_spec)
 
 
+COMPONENT_NAMES = frozenset({"right_triangle", "number_line"})
+
+
+def _validate_component(scene_id: str, scene_object: dict[str, Any]) -> None:
+    """A component object names a pre-designed kit builder in its content."""
+
+    name = scene_object["content"].strip()
+    if name not in COMPONENT_NAMES:
+        raise SceneSpecValidationError(
+            f"Scene {scene_id}: component chưa được hỗ trợ: {name}. "
+            "Dùng một trong: " + ", ".join(sorted(COMPONENT_NAMES)) + "."
+        )
+
+
 def _validate_shape(scene_id: str, scene_object: dict[str, Any]) -> None:
     """Check that a shape resolves and carries the geometry its kind needs."""
 
@@ -391,9 +422,20 @@ def _validate_semantics(scene_spec: dict[str, Any]) -> None:
             object_id = scene_object["id"]
             if object_id in object_ids:
                 raise SceneSpecValidationError(f"Object id bị trùng: {object_id}")
+            # Checked before the id is registered, so this also rejects an
+            # object anchored to itself and any forward reference — and a cycle
+            # needs a forward reference, so cycles are impossible by induction.
+            anchor = scene_object["style"].get("anchor")
+            if anchor is not None and anchor not in object_ids:
+                raise SceneSpecValidationError(
+                    f"Scene {scene_id}: object {object_id} neo vào "
+                    f"{anchor} chưa được khai báo trước đó."
+                )
             object_ids.add(object_id)
             if scene_object["type"] == "shape":
                 _validate_shape(scene_id, scene_object)
+            elif scene_object["type"] == "component":
+                _validate_component(scene_id, scene_object)
             elif scene_object["type"] == "plot":
                 if not has_axes:
                     raise SceneSpecValidationError(
